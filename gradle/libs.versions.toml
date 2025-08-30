@@ -1,0 +1,9 @@
+[versions]
+kotlin = "2.2.0"
+swagger = "2.1.31"
+
+[libraries]
+swagger-parser = { module = "io.swagger.parser.v3:swagger-parser", version.ref = "swagger" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
