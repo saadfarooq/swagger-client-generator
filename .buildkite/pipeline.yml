@@ -1,0 +1,17 @@
+steps:
+  - label: ":gradle: Clean Project"
+    command:
+      - "./gradlew clean"
+    agents:
+      queue: "android-medium"
+    plugins:
+      - ecr#v2.5.0:
+          login: true
+      - docker#v5.7.0:
+          image: "942298286683.dkr.ecr.us-east-1.amazonaws.com/life360/buildkite:android-sdk-36-extras-jdk-17"
+          propagate-aws-auth-tokens: true
+          propagate-environment: true
+          mount-ssh-agent: true
+          workdir: "/home/buildkite"
+          environment:
+            - "GRADLE_OPTS=-Xmx4g -XX:MaxMetaspaceSize=512m -XX:+HeapDumpOnOutOfMemoryError -Dfile.encoding=UTF-8"
