@@ -7,5 +7,6 @@ dependencyResolutionManagement {
     }
 }
 
+include("generator")
 include("parser")
 include("typed")

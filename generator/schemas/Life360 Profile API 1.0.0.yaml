@@ -1,0 +1,1352 @@
+openapi: 3.0.3
+info:
+  title: The HTTP APIs for the profile service.
+  description: "The profile service is owned by horizons, and is being added as part of the pet finder network initiative.  A tracker can have a profile attached to it, such as this is a \"pet\", \"bike\" or \"child\". The app displays the tracker differenctly, depending upon the profile attached to it. The service provides the CRUD operations for creating profiles."
+  contact:
+    name: Horizons and the Platform team
+    url: https://life360.slack.com/archives/C031SKXKSTW
+  license:
+    name: "Copyright (c) 2025 Life360, Inc. - All Rights Reserved"
+  version: 1.0.0
+externalDocs:
+  description: Pet Profile Project PRD
+  url: https://docs.google.com/document/d/1uWu9H5NaYi6SSFIIq90m6sci623bWsFmqkrR1sH-4tA/edit?tab=t.ek7j8rgt7erg#heading=h.sfn1ehhqudli
+servers:
+- url: https://profile.dev.life360.com
+  description: dev environment -- called by mobile and test
+tags:
+- name: publicEndpoint
+  description: endpoints that are accessible outside of cloud
+- name: internalEndpoint
+  description: endpoints that are only accessible within cloud
+- name: v1.0.0
+  description: phase 1 of the API. Phase one only supports profiles of type pets.
+paths:
+  /v1/circles/{circleid}/profiles:
+    post:
+      tags:
+      - publicEndpoint
+      - v1.0.0
+      summary: |
+        Create a profile in the given circle. The user must be a circle member.
+      description: "Creates a new profile. The first profile being supported is of type pet. The user must be a circle member. The tracker is optional, but if it is set, then \n  1. The tracker is only able to be associated with a single profile.\n  2. The tracker must already be linked in the circle."
+      operationId: createCircleProfile
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.create.v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PetProfileCreateRequest"
+        required: true
+      responses:
+        "200":
+          description: The created profile entity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: User is not authorized for endpoint or unknown circle
+        "409":
+          description: The tracker specified in the request is already assigned to another profile
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          description: The specified tracker in the request is not linked with the given circle or there was an unrecoverable server error
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/circles/{circleid}/profiles/{profileId}:
+    delete:
+      tags:
+      - publicEndpoint
+      - v1.0.0
+      summary: Delete a profile from the given circle. The user must be a circle member.
+      description: "Deletes a profile from the given circle. The user must be a circle member. If this is the last circle containing the profile, then the profile is also deleted."
+      operationId: deleteCircleProfile
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: profileId
+        in: path
+        description: the id of the profile
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProfileId"
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.delete.v1
+      responses:
+        "204":
+          description: The profile was not found or successfully deleted.
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: "User is not authorized for endpoint, unknown circle"
+        "404":
+          $ref: "#/components/responses/ProfileUnknown"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+    patch:
+      tags:
+      - publicEndpoint
+      - v1.0.0
+      summary: Updates a profile in the given circle. The user must be a circle member.
+      description: "Edits a profile. The first profile being supported is of type pet. The user must be a circle member. The tracker is optional, but if it is set, then \n  1. The tracker is only able to be associated with a single profile.\n  2. The tracker must already be linked in the circle.\n  \nA null value for optional attribute will remove the attribute from the profile. A missing attribute leaves the attribute unchanged."
+      operationId: updateCircleProfile
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: profileId
+        in: path
+        description: the id of the profile
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProfileId"
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.update.v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PetProfileUpdateRequest"
+        required: true
+      responses:
+        "204":
+          description: The profile was successfully updated.
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: User is not authorized for endpoint or unknown circle
+        "404":
+          $ref: "#/components/responses/ProfileUnknown"
+        "409":
+          description: The tracker specified in the request is already assigned to another profile
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          description: "The specified tracker in the request is not linked with circle or unrecoverable server error. On an error, it is possible there was a partial update in the server."
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/circles/{circleid}/profiles/trackers:
+    get:
+      tags:
+      - publicEndpoint
+      - v1.0.0
+      summary: |
+        Return a list of deviceIds linked with the current circle that are associated with a profile
+      description: "Returns a list of deviceIds that are associated with a profile. The profile could be in the given circle, or any circle."
+      operationId: getProfileDevices
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: profileId
+        in: path
+        description: the id of the profile
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProfileId"
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.devices.linked.v1
+      responses:
+        "200":
+          description: A list of deviceIds linked to this circle that are associated with a profile in any circle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: User is not authorized for endpoint or unknown circle
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/circles/{circleid}/profiles/{profileId}/avatar:
+    put:
+      tags:
+      - publicEndpoint
+      - v1.0.0
+      summary: Uploads the given image for the profile's avatar.
+      description: "Uploads the given image for the profile's avatar. If an avatar already exists, it is overwritten. Any existing thumbnail and high resolution pictures are deleted. The image is restricted to 10MB and only png or jpgs are supported. Cloud will create a thumbnail from the image, that is 43px x 44px. The profile displayed on the map/pillar should be the thumbnail. The thumbnail is returned from the adornments GET /v6/adornments/circles/:id API."
+      operationId: uploadCircleProfileAvatar
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: profileId
+        in: path
+        description: the id of the profile
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProfileId"
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.avatar.v1
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/profileId_avatar_body"
+            encoding:
+              file:
+                contentType: "image/png, image/jpeg"
+      responses:
+        "200":
+          description: The avatar was successfully uploaded.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: User is not authorized for endpoint or unknown circle
+        "404":
+          $ref: "#/components/responses/ProfileUnknown"
+        "413":
+          description: payload too large.
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+    delete:
+      tags:
+      - publicEndpoint
+      - v1.0.0
+      summary: Delete's a previously uploaded avatar from the profile
+      description: "Deletes the current avatar associated with the profile. Cloud previously created a thumbnail image for the avatar. The thumbnail will be deleted, but the full resolution picture will remain for the finder service."
+      operationId: deleteCircleProfileAvatar
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: profileId
+        in: path
+        description: the id of the profile
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProfileId"
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.avatar.delete.v1
+      responses:
+        "204":
+          description: The avatar was deleted or not found.
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: User is not authorized for endpoint or unknown circle
+        "404":
+          $ref: "#/components/responses/ProfileUnknown"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /internal/v1/profiles/{profileId}:
+    get:
+      tags:
+      - internalEndpoint
+      - v1.0.0
+      summary: "Gets a profile by id. \nThe endpoint is marked internal because only be test or a script will call it.\nMobile will get profiles via GET /v6/adorments/circles. \nThe adornment service will call a new gRPC GET endpoint in profile service to get a profile, instead of this REST API.\n"
+      description: Returns a profile
+      operationId: getInternalProfileById
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that made the request. For TestEng, the format is /cloud-api-test/jenkins-build-number. For cloud services, the format is /<service-name>/<pod-name>. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /bubblefish/<bubblefish-ffff-fffffff
+      - name: ce-subject
+        in: header
+        description: CloudEvent subject header. A Life360 userid.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: profileId
+        in: path
+        description: the id of the profile
+        required: true
+        schema:
+          $ref: "#/components/schemas/ProfileId"
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request.
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.profiles.internal.get.v1
+      responses:
+        "200":
+          description: The profile entity.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_3"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "404":
+          description: Unknown profile
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+components:
+  schemas:
+    PetProfileTypeDataNullable:
+      type: object
+      properties:
+        petType:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileType"
+          - nullable: true
+        petCustomType:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileCustomType"
+          - nullable: true
+        breed:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileBreed"
+          - nullable: true
+        color:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileColor"
+          - nullable: true
+        weightInKg:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileWeightInKg"
+          - nullable: true
+        gender:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileGender"
+          - nullable: true
+        birthdate:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileBirthdate"
+          - nullable: true
+        microchipId:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileMicroChipId"
+          - nullable: true
+        medicalInfo:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileMedicalInfo"
+          - nullable: true
+        notes:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileNotes"
+          - nullable: true
+      description: Attributes specific to the type of profile selected
+    PetProfileCreateRequest:
+      required:
+      - name
+      - type
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/ProfileType"
+        name:
+          $ref: "#/components/schemas/ProfileName"
+        typeData:
+          $ref: "#/components/schemas/PetProfileTypeData"
+      description: The pet entity
+    PetProfileUpdateRequest:
+      type: object
+      properties:
+        name:
+          $ref: "#/components/schemas/ProfileName"
+        trackerId:
+          allOf:
+          - $ref: "#/components/schemas/id"
+          - description: The deviceId of a tracker attached to the profile.
+          - nullable: true
+        typeData:
+          allOf:
+          - $ref: "#/components/schemas/PetProfileTypeDataNullable"
+          - nullable: true
+      description: "The pet entity. At least one attribute is required. If an attribute value that supports null is null, then the attribute will be deleted from the entity."
+    PetProfileCreateResponse:
+      required:
+      - creatorUserId
+      - id
+      - name
+      - type
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/ProfileId"
+        type:
+          $ref: "#/components/schemas/ProfileType"
+        name:
+          $ref: "#/components/schemas/ProfileName"
+        creatorUserId:
+          $ref: "#/components/schemas/Life360UserId"
+        typeData:
+          $ref: "#/components/schemas/PetProfileTypeData"
+      description: The pet entity returned on a GET/CREATE API
+    ProfileId:
+      maxLength: 36
+      minLength: 36
+      type: string
+      description: The Life360 profileId
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    ProfileType:
+      type: string
+      description: "The type of the profile. Each profile type has its own set of services. For example, a pet profile can use the finder network."
+      example: pet
+      enum:
+      - pet
+    ProfileName:
+      maxLength: 128
+      minLength: 1
+      type: string
+      description: |
+        The name of the profile that is displayed in the app, including the map and pillar.
+        The value supports emojis.
+      example: waffles
+    Life360UserId:
+      maxLength: 36
+      minLength: 1
+      type: string
+      description: A identifier for the user unique to Life360 cloud.
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    PetProfileTypeData:
+      type: object
+      properties:
+        petType:
+          $ref: "#/components/schemas/PetProfileType"
+        petCustomType:
+          $ref: "#/components/schemas/PetProfileCustomType"
+        breed:
+          $ref: "#/components/schemas/PetProfileBreed"
+        color:
+          $ref: "#/components/schemas/PetProfileColor"
+        weightInKg:
+          $ref: "#/components/schemas/PetProfileWeightInKg"
+        gender:
+          $ref: "#/components/schemas/PetProfileGender"
+        birthdate:
+          $ref: "#/components/schemas/PetProfileBirthdate"
+        microchipId:
+          $ref: "#/components/schemas/PetProfileMicroChipId"
+        medicalInfo:
+          $ref: "#/components/schemas/PetProfileMedicalInfo"
+        notes:
+          $ref: "#/components/schemas/PetProfileNotes"
+      description: Attributes specific to the type of profile selected
+    PetProfileType:
+      type: string
+      description: The pet type.
+      example: dog
+      enum:
+      - dog
+      - cat
+      - other
+    PetProfileCustomType:
+      maxLength: 128
+      minLength: 1
+      type: string
+      description: |
+        The optional pet type that is used when "other" is specified on the PetProfileType attribute.
+        The value supports emojis.
+      example: parrot
+    PetProfileBreed:
+      maxLength: 128
+      minLength: 1
+      type: string
+      description: The pet's breed. The value supports emojis.
+      example: Labradoodle
+    PetProfileColor:
+      maxLength: 50
+      minLength: 1
+      type: string
+      description: The pet's general color. The value supports emojis.
+      example: brown
+    PetProfileWeightInKg:
+      type: number
+      description: The weight of the pet in kilograms
+      example: 11.151
+    PetProfileGender:
+      type: string
+      description: The pet's gender
+      example: female
+      enum:
+      - male
+      - female
+    PetProfileBirthdate:
+      type: string
+      description: The pet's approximate birth date in YYY-MM-DD format.
+      format: date
+      example: 2025-01-01
+    PetProfileMicroChipId:
+      maxLength: 15
+      minLength: 9
+      type: string
+      description: The id of the pet's microchip. Emojis are NOT support.
+      example: "999999999"
+    PetProfileMedicalInfo:
+      maxLength: 4096
+      minLength: 1
+      type: string
+      description: Additional text supplied by the user. The value supports emojis.
+      example: Waffles has diabetes and requires daily medication.
+    PetProfileNotes:
+      maxLength: 4096
+      minLength: 1
+      type: string
+      description: Additional text supplied by the user. The value supports emojis.
+      example: "Waffles scares easily. Please do not approach Waffles directly, instead, call me."
+    ErrorResponse:
+      required:
+      - error
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorResponse_error"
+      description: "Common error response format ([com.life360.common.restutil.dto.ErrorDto](https://github.com/life360/common-restutil/blob/develop/src/main/java/com/life360/common/restutil/dto/ErrorDto.java))"
+      example:
+        error:
+          code: "404"
+          message: Thank you Mario! But our princess is in another castle!
+          errors:
+          - reason: Bowser is extremely annoying
+          - reason: Evil forces have attacked
+    id:
+      minLength: 1
+      type: string
+      description: the Life360 deviceId
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    ProfileAvatarSuffix:
+      maxLength: 1024
+      minLength: 10
+      type: string
+      description: "The suffix for creatig the avatar URL. The avatar URL is composed of `ProfileAvatarBaseUrl`+\"/\"+(optional prefix)+`ProfileAvatarSuffix`. The avatar is used to represent the object on the map. \nIf the avatar is not set, then the app will use an avatar based on the profile type. Both ProfileAvatarBaseUrl and ProfileAvatarSuffix must be set when there is an avatar.\n\nUsage:\n\n  map pin (144px x 144px):       `base+\"t\"+suffix`\n  \n  large map pin (231px x 231px): `base+\"1\"+suffix`\n  \n  neigbor LPA (690px x 690px):   `base+\"2\"+suffix`\n  \n  full size avatar (original image size) `base+\"f\"+suffix`\n"
+      example: 198ef0d9-744.png
+    ProfileAvatarBaseUrl:
+      maxLength: 1024
+      minLength: 15
+      type: string
+      description: "The base URI for composing a single URL to an avatar in cloud. The avatar is used to represent the object on the map. If the avatar is not set, then the app will use an avatar based on the profile type."
+      example: https://s3.life360.com/img/user_images
+    PetProfilePublic:
+      required:
+      - creatorUserId
+      - id
+      - name
+      - type
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/ProfileId"
+        type:
+          $ref: "#/components/schemas/ProfileType"
+        name:
+          $ref: "#/components/schemas/ProfileName"
+        creatorUserId:
+          $ref: "#/components/schemas/Life360UserId"
+        trackerId:
+          allOf:
+          - $ref: "#/components/schemas/id"
+          - description: The deviceId of a tracker attached to the profile.
+          - nullable: true
+        avatarBaseUrl:
+          $ref: "#/components/schemas/ProfileAvatarBaseUrl"
+        avatarSuffix:
+          $ref: "#/components/schemas/ProfileAvatarSuffix"
+        typeData:
+          $ref: "#/components/schemas/PetProfileTypeData"
+      description: The pet entity returned on a GET/CREATE API
+    inline_response_200:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          oneOf:
+          - $ref: "#/components/schemas/PetProfileCreateResponse"
+    inline_response_200_1:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/inline_response_200_1_data"
+    profileId_avatar_body:
+      type: object
+      properties:
+        file:
+          type: string
+          format: binary
+    inline_response_200_2:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/inline_response_200_2_data"
+    inline_response_200_3:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          oneOf:
+          - $ref: "#/components/schemas/PetProfilePublic"
+    ErrorResponse_error_errors:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          minLength: 1
+          type: string
+          description: One of additional error messages
+      description: Additional error message(s)
+    ErrorResponse_error:
+      required:
+      - code
+      - message
+      type: object
+      properties:
+        code:
+          type: string
+          description: "Error code, which uniquely designates an error in the scope of the operation"
+        message:
+          minLength: 1
+          type: string
+          description: Any additional information describing an error occurred
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorResponse_error_errors"
+    inline_response_200_1_data:
+      type: object
+      properties:
+        items:
+          type: array
+          description: The list of deviceIds of a tracker attached to any profile.
+          items:
+            $ref: "#/components/schemas/id"
+    inline_response_200_2_data:
+      required:
+      - avatarBaseUrl
+      - avatarSuffix
+      type: object
+      properties:
+        avatarSuffix:
+          $ref: "#/components/schemas/ProfileAvatarSuffix"
+        avatarBaseUrl:
+          $ref: "#/components/schemas/ProfileAvatarBaseUrl"
+  responses:
+    ProfileUnknown:
+      description: Unknown profileId or profile is not in the circle
+    "400InvalidParam":
+      description: "ce-type header does not match expected value, missing/invalid CloudEvent header or request body"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            BadRequest:
+              value:
+                error:
+                  code: "400"
+                  message: Error parsing request
+                  errors:
+                  - reason: ce-id must not be blank
+    "401Unauthorized":
+      description: User is not authorized for this endpoint. The Authentication header is missing or invalid.
+    "429TooManyRequests":
+      description: "Something has gone wrong, we need to disable the service and tell the clients to not submit any more requests. This response is also returned when an API is hit too frequently."
+      headers:
+        Retry-After:
+          description: a number of seconds to wait until you retry the request.
+          schema:
+            type: number
+    "502DownstreamError":
+      description: There was an error with a downstream service or database.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            BadGatewayError:
+              value:
+                error:
+                  code: "502"
+                  message: Bad Gateway
+                  errors:
+                  - reason: Error occurred servicing request.
+    "503ServiceUnavailable":
+      description: The server is not ready to handle the request.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            ServiceUnavailableError:
+              value:
+                error:
+                  code: "503"
+                  message: Service Unavailable
+                  errors:
+                  - reason: The service is down.
+    "500ServerError":
+      description: Unrecoverable server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            UnknownServerError:
+              value:
+                error:
+                  code: "500"
+                  message: Internal Server Error
+                  errors:
+                  - reason: Unexpected server error servicing request.
+  parameters:
+    cespecversionParam:
+      name: ce-specversion
+      in: header
+      description: CloudEvent specversion header. The literal value 1.0
+      required: true
+      schema:
+        type: string
+        enum:
+        - "1.0"
+    ceidParam:
+      name: ce-id
+      in: header
+      description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+      required: true
+      schema:
+        type: string
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    cetimeParam:
+      name: ce-time
+      in: header
+      description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+      required: true
+      schema:
+        type: string
+      example: 2022-03-01T04:00:01.000Z
+    cesourceDeviceParam:
+      name: ce-source
+      in: header
+      description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+      required: true
+      schema:
+        type: string
+      example: /os/version/model/device-id
+    appenvHeader:
+      name: X-App-Environment
+      in: header
+      description: The device's environment. This header is never set for production.
+      required: false
+      schema:
+        type: string
+        enum:
+        - qa
+        - alpha
+        - beta
+    deviceIdHeader:
+      name: X-Device-Id
+      in: header
+      description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+      required: true
+      schema:
+        maxLength: 128
+        minLength: 3
+        type: string
+        example: uuid-string
+    userAgentHeader:
+      name: User-Agent
+      in: header
+      description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+      required: false
+      schema:
+        maxLength: 256
+        minLength: 3
+        type: string
+        example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+    life360AuthorizationHeader:
+      name: Authorization
+      in: header
+      description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+      required: true
+      schema:
+        type: string
+      example: Bearer <token-value>
+    CircleIdPathParam:
+      name: circleid
+      in: path
+      description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+        format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    CircleIdHeader:
+      name: circleid
+      in: header
+      description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+        format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    ProfileIdPathParam:
+      name: profileId
+      in: path
+      description: the id of the profile
+      required: true
+      schema:
+        $ref: "#/components/schemas/ProfileId"
+    cesourceCloudParam:
+      name: ce-source
+      in: header
+      description: "CloudEvent source header. The source that made the request. For TestEng, the format is /cloud-api-test/jenkins-build-number. For cloud services, the format is /<service-name>/<pod-name>. A request is unique by ce-id and ce-source."
+      required: true
+      schema:
+        type: string
+      example: /bubblefish/<bubblefish-ffff-fffffff
+    cesubjectParam:
+      name: ce-subject
+      in: header
+      description: CloudEvent subject header. A Life360 userid.
+      required: true
+      schema:
+        type: string
+      example: 198ef0d9-744b-447b-b90f-c6a760032911

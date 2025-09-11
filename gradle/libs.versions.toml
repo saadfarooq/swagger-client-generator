@@ -4,14 +4,18 @@ json="1.8.0"
 kotlin = "2.2.10"
 kover = "0.9.1"
 ktor="3.1.1"
+kotlinpoet="2.2.0"
 publish="0.34.0"
 swagger = "2.1.31"
+swiftpoet="1.6.6"
 
 [libraries]
 json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "json" }
 kaml = { group = "com.charleskorn.kaml", name = "kaml", version = "0.92.0" }
+kotlinpoet = { module = "com.squareup:kotlinpoet", version.ref="kotlinpoet" }
 ktor-client = { module= "io.ktor:ktor-client-core", version.ref="ktor" }
 swagger-parser = { module = "io.swagger.parser.v3:swagger-parser", version.ref = "swagger" }
+swiftpoet = { module = "io.outfoxx:swiftpoet", version.ref="swiftpoet" }
 test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 
 [plugins]
