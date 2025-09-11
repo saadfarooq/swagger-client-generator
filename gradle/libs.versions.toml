@@ -1,9 +1,23 @@
 [versions]
-kotlin = "2.2.0"
+dokka = "2.0.0"
+json="1.8.0"
+kotlin = "2.2.10"
+kover = "0.9.1"
+ktor="3.1.1"
+publish="0.34.0"
 swagger = "2.1.31"
 
 [libraries]
+json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "json" }
+kaml = { group = "com.charleskorn.kaml", name = "kaml", version = "0.92.0" }
+ktor-client = { module= "io.ktor:ktor-client-core", version.ref="ktor" }
 swagger-parser = { module = "io.swagger.parser.v3:swagger-parser", version.ref = "swagger" }
+test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 
 [plugins]
+dokka = { id = "org.jetbrains.dokka", version.ref = "dokka" }
 kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
+kover = { id = "org.jetbrains.kotlinx.kover", version.ref = "kover" }
+publish = { id = "com.vanniktech.maven.publish", version.ref="publish" }
