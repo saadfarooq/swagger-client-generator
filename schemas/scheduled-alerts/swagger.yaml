@@ -445,7 +445,7 @@ components:
           items:
             maximum: 7
             minimum: 1
-            type: number
+            type: integer
       description: |
         The schedule for repeating the job. The job repeats indefinitely, until deleted, and is relative to the recipientUser's timezone. For example, if the repeat block
         says daily on the weekdays (2-6), then the alert runs on Monday-Friday in the recipientUser's timezone.
