@@ -1,5 +1,5 @@
 plugins {
-    kotlin("jvm")
+    kotlin("jvm") version "1.9.20"
     `maven-publish`
     `java-library`
 }
@@ -22,6 +22,10 @@ java {
 
 kotlin {
     jvmToolchain(11)
+}
+
+repositories {
+    mavenCentral()
 }
 
 dependencies {
@@ -87,12 +91,15 @@ publishing {
         }
         
         // Add other repositories as needed (e.g., internal Nexus)
-        maven {
-            name = "Life360Internal"
-            url = uri(project.findProperty("maven.internal.url") as String? ?: "")
-            credentials {
-                username = project.findProperty("maven.internal.username") as String? ?: System.getenv("MAVEN_USERNAME")
-                password = project.findProperty("maven.internal.password") as String? ?: System.getenv("MAVEN_PASSWORD")
+        val internalUrl = project.findProperty("maven.internal.url") as String? ?: System.getenv("MAVEN_INTERNAL_URL")
+        if (internalUrl != null && internalUrl.isNotEmpty()) {
+            maven {
+                name = "Life360Internal"
+                url = uri(internalUrl)
+                credentials {
+                    username = project.findProperty("maven.internal.username") as String? ?: System.getenv("MAVEN_USERNAME")
+                    password = project.findProperty("maven.internal.password") as String? ?: System.getenv("MAVEN_PASSWORD")
+                }
             }
         }
     }

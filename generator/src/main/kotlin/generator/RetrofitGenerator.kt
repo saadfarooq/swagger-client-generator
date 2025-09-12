@@ -52,7 +52,7 @@ class RetrofitGenerator {
         
         operation.requestBody?.let { requestBody ->
             builder.addParameter(
-                ParameterSpec.builder("body", ClassName("", requestBody.typeName))
+                ParameterSpec.builder("body", parseTypeName(requestBody.typeName))
                     .addAnnotation(
                         AnnotationSpec.builder(ClassName("retrofit2.http", "Body")).build()
                     )
@@ -61,7 +61,7 @@ class RetrofitGenerator {
         }
         
         val responseType = if (operation.responseType != null) {
-            ClassName("", operation.responseType)
+            parseTypeName(operation.responseType)
         } else {
             Unit::class.asClassName()
         }
@@ -72,6 +72,27 @@ class RetrofitGenerator {
         builder.returns(retrofitResponseType)
         
         return builder.build()
+    }
+    
+    private fun parseTypeName(typeString: String): TypeName {
+        println("🔍 Parsing type: '$typeString'")
+        return when {
+            typeString.startsWith("List<") && typeString.endsWith(">") -> {
+                val innerType = typeString.substring(5, typeString.length - 1)
+                println("  → List with inner type: '$innerType'")
+                List::class.asClassName().parameterizedBy(parseTypeName(innerType))
+            }
+            typeString == "String" -> String::class.asClassName()
+            typeString == "Int" -> Int::class.asClassName()  
+            typeString == "Long" -> Long::class.asClassName()
+            typeString == "Boolean" -> Boolean::class.asClassName()
+            typeString == "Double" -> Double::class.asClassName()
+            typeString == "Float" -> Float::class.asClassName()
+            else -> {
+                println("  → Custom class: '$typeString'")
+                ClassName("", typeString) // Custom model class
+            }
+        }
     }
     
     fun generateDataClasses(
@@ -124,6 +145,11 @@ class RetrofitGenerator {
     }
     
     private fun mapToKotlinType(type: String): TypeName {
+        // Handle parameterized types first
+        if (type.contains("<") && type.contains(">")) {
+            return parseTypeName(type)
+        }
+        
         return when (type.lowercase()) {
             "string" -> String::class.asTypeName()
             "boolean" -> Boolean::class.asTypeName()
@@ -133,7 +159,7 @@ class RetrofitGenerator {
             "float" -> Float::class.asTypeName()
             "datetime", "zoneddatetime" -> ClassName("java.time", "ZonedDateTime")
             "array" -> ClassName("kotlin.collections", "List").parameterizedBy(STAR)
-            else -> ClassName("", type)
+            else -> ClassName("", type) // Simple custom model class
         }
     }
 }
