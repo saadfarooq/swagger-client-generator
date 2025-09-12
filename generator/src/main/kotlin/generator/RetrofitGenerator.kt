@@ -18,17 +18,70 @@ class RetrofitGenerator {
             apiInterfaceBuilder.addFunction(createRetrofitFunction(operation))
         }
         
-        return FileSpec.builder(packageName, "${apiName}RetrofitApi")
+        // Collect all model types used in operations for imports
+        val modelTypes = mutableSetOf<String>()
+        operations.forEach { operation ->
+            operation.responseType?.let { type ->
+                extractModelTypes(type).forEach { modelTypes.add(it) }
+            }
+            operation.requestBody?.typeName?.let { type ->
+                extractModelTypes(type).forEach { modelTypes.add(it) }
+            }
+        }
+        
+        val fileBuilder = FileSpec.builder(packageName, "${apiName}RetrofitApi")
             .addType(apiInterfaceBuilder.build())
             .addImport("retrofit2", "Response")
             .addImport("retrofit2.http", "Body", "DELETE", "GET", "PATCH", "POST", "Path")
-            .build()
+        
+        // Add imports for model classes
+        modelTypes.forEach { modelType ->
+            fileBuilder.addImport("$packageName.model", modelType)
+        }
+        
+        return fileBuilder.build()
+    }
+    
+    private fun extractModelTypes(type: String): Set<String> {
+        val modelTypes = mutableSetOf<String>()
+        
+        // Handle generic types like List<ModelName>
+        if (type.contains("<") && type.contains(">")) {
+            val innerType = type.substringAfter("<").substringBefore(">")
+            if (innerType.isNotEmpty() && !isPrimitiveType(innerType)) {
+                modelTypes.add(innerType)
+            }
+        } else if (!isPrimitiveType(type)) {
+            modelTypes.add(type)
+        }
+        
+        return modelTypes
+    }
+    
+    private fun isPrimitiveType(type: String): Boolean {
+        return when (type.lowercase()) {
+            "string", "boolean", "int", "integer", "long", "float", "double", "unit" -> true
+            else -> false
+        }
     }
     
     private fun createRetrofitFunction(operation: ApiOperation): FunSpec {
         val builder = FunSpec.builder(operation.functionName)
             .addModifiers(KModifier.ABSTRACT, KModifier.SUSPEND)
-            .addKdoc(operation.documentation ?: "")
+        
+        // Build comprehensive KDoc
+        val kdocBuilder = StringBuilder()
+        if (!operation.documentation.isNullOrEmpty()) {
+            kdocBuilder.append(operation.documentation)
+        }
+        
+        // Add HTTP method and path information
+        kdocBuilder.append("\n\n")
+        kdocBuilder.append("@${operation.httpMethod} ${operation.path}")
+        
+        if (kdocBuilder.isNotEmpty()) {
+            builder.addKdoc(kdocBuilder.toString())
+        }
         
         when (operation.httpMethod.uppercase()) {
             "GET" -> builder.addAnnotation(AnnotationSpec.builder(ClassName("retrofit2.http", "GET")).addMember("\"%L\"", operation.path).build())
@@ -103,6 +156,11 @@ class RetrofitGenerator {
             val classBuilder = TypeSpec.classBuilder(model.name)
                 .addModifiers(KModifier.INTERNAL, KModifier.DATA)
             
+            // Add class-level KDoc if description is available
+            if (!model.description.isNullOrEmpty()) {
+                classBuilder.addKdoc(model.description)
+            }
+            
             val constructorBuilder = FunSpec.constructorBuilder()
             
             model.properties.forEach { property ->
@@ -124,16 +182,20 @@ class RetrofitGenerator {
                 
                 constructorBuilder.addParameter(paramBuilder.build())
                 
-                classBuilder.addProperty(
-                    PropertySpec.builder(property.name, finalType)
-                        .initializer(property.name)
-                        .build()
-                )
+                val propertyBuilder = PropertySpec.builder(property.name, finalType)
+                    .initializer(property.name)
+                
+                // Add property KDoc if description is available
+                if (!property.description.isNullOrEmpty()) {
+                    propertyBuilder.addKdoc(property.description)
+                }
+                
+                classBuilder.addProperty(propertyBuilder.build())
             }
             
             classBuilder.primaryConstructor(constructorBuilder.build())
             
-            FileSpec.builder(packageName, model.name)
+            FileSpec.builder("$packageName.model", model.name)
                 .addType(classBuilder.build())
                 .apply {
                     if (model.properties.any { it.type == "datetime" }) {
@@ -185,12 +247,14 @@ data class RequestBody(
 
 data class DataModel(
     val name: String,
-    val properties: List<ModelProperty>
+    val properties: List<ModelProperty>,
+    val description: String? = null
 )
 
 data class ModelProperty(
     val name: String,
     val type: String,
-    val required: Boolean?
+    val required: Boolean?,
+    val description: String? = null
 )
 

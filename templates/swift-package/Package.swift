@@ -23,11 +23,6 @@ let package = Package(
             name: "{{API_NAME}}",
             dependencies: ["Alamofire"],
             path: "Sources/{{API_NAME}}"
-        ),
-        .testTarget(
-            name: "{{API_NAME}}Tests",
-            dependencies: ["{{API_NAME}}"],
-            path: "Tests/{{API_NAME}}Tests"
         )
     ]
 )
