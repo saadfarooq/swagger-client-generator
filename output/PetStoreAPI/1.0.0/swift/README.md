@@ -46,7 +46,7 @@ do {
 
 This package was automatically generated from an OpenAPI/Swagger specification.
 - **Version**: 1.0.0
-- **Generated**: 2025-09-11T22:17:36.495457
+- **Generated**: 2025-09-11T23:15:26.998446
 
 ## License
 
