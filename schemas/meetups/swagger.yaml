@@ -1,0 +1,1120 @@
+openapi: 3.0.3
+info:
+  title: The APIs for a new meetup service.
+  description: "The meetup service is owned by locations, and part of the viral location sharing Mission Group. The service creates circles of the type \"meetup\" to represent a meet up. A meet up has a TTL, start/end times, organizer, and members."
+  contact:
+    name: Location engineering team
+    url: https://docs.google.com/document/d/1-BeY5hyk15AHj6ZIqvzXx-5BZiYMlb0VBgzJKyz8DOQ/edit
+    email: eng-loc@life360.com
+  license:
+    name: "Copyright (c) 2024 Life360, Inc. - All Rights Reserved"
+  version: 2.0.0
+externalDocs:
+  description: The Meet Up Pitch Presentation
+  url: https://docs.google.com/presentation/d/1AJ1jWPbGk3CH6bD5gfskGnNKwzTXv3UZFMq6SjBMeXk/edit#slide=id.g6d8c8194da_3_0
+servers:
+  - url: https://meetup.dev.life360.com
+    description: dev environment -- called by mobile
+tags:
+  - name: publicEndpoint
+    description: endpoints that are accessible outside of cloud
+  - name: internalEndpoint
+    description: endpoints that are only accessible within cloud
+  - name: adminRequired
+    description: the user calling the endpoint must be a meet up admin
+  - name: meetup-v1.0.0
+    description: phase 1 of the meetup API
+  - name: meetup-v2.0.0
+    description: phase 2 of the meetup API
+paths:
+  /v1/meetups:
+    get:
+      tags:
+        - publicEndpoint
+        - meetup-v1.0.0
+        - meetup-v2.0.0
+      summary: Get the user's active meet ups
+      description: "Return a list of non-expired meet ups associated with the user. The user can be either the meet up creator  or a participant. If the user is the creator, then creatorUserId will be their Life360 user ID."
+      operationId: getUserMeetUps
+      parameters:
+        - name: ce-specversion
+          in: header
+          description: CloudEvent specversion header. The literal value 1.0
+          required: true
+          schema:
+            type: string
+            enum:
+              - "1.0"
+        - name: ce-id
+          in: header
+          description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+          required: true
+          schema:
+            type: string
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-time
+          in: header
+          description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+          required: true
+          schema:
+            type: string
+          example: 2022-03-01T04:00:01.000Z
+        - name: ce-source
+          in: header
+          description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+          required: true
+          schema:
+            type: string
+          example: /os/version/model/device-id
+        - name: X-App-Environment
+          in: header
+          description: The device's environment. This header is never set for production.
+          required: false
+          schema:
+            type: string
+            enum:
+              - qa
+              - alpha
+              - beta
+        - name: X-Device-Id
+          in: header
+          description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 3
+            type: string
+            example: uuid-string
+        - name: User-Agent
+          in: header
+          description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+          required: false
+          schema:
+            maxLength: 256
+            minLength: 3
+            type: string
+            example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+        - name: Authorization
+          in: header
+          description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+          required: true
+          schema:
+            type: string
+          example: Bearer <token-value>
+        - name: ce-type
+          in: header
+          description: CloudEvent type header. The type of the request.
+          required: true
+          schema:
+            type: string
+            enum:
+              - com.life360.meetups.get.all.v1
+      responses:
+        "200":
+          description: "A list of meet ups, or an empty array if the user is not associated with any meet ups."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+    post:
+      tags:
+        - publicEndpoint
+        - meetup-v1.0.0
+        - meetup-v2.0.0
+      summary: Create a new meet up.
+      description: "Creates a new meet up, sets the user as the owner, and returns the new object."
+      operationId: createMeetUp
+      parameters:
+        - name: ce-specversion
+          in: header
+          description: CloudEvent specversion header. The literal value 1.0
+          required: true
+          schema:
+            type: string
+            enum:
+              - "1.0"
+        - name: ce-id
+          in: header
+          description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+          required: true
+          schema:
+            type: string
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-time
+          in: header
+          description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+          required: true
+          schema:
+            type: string
+          example: 2022-03-01T04:00:01.000Z
+        - name: ce-source
+          in: header
+          description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+          required: true
+          schema:
+            type: string
+          example: /os/version/model/device-id
+        - name: X-App-Environment
+          in: header
+          description: The device's environment. This header is never set for production.
+          required: false
+          schema:
+            type: string
+            enum:
+              - qa
+              - alpha
+              - beta
+        - name: X-Device-Id
+          in: header
+          description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 3
+            type: string
+            example: uuid-string
+        - name: User-Agent
+          in: header
+          description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+          required: false
+          schema:
+            maxLength: 256
+            minLength: 3
+            type: string
+            example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+        - name: Authorization
+          in: header
+          description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+          required: true
+          schema:
+            type: string
+          example: Bearer <token-value>
+        - name: ce-type
+          in: header
+          description: CloudEvent type header. The type of the request.
+          required: true
+          schema:
+            type: string
+            enum:
+              - com.life360.meetups.create.v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetupCreateRequest"
+        required: true
+      responses:
+        "200":
+          description: The new meet up object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/meetups/{id}:
+    get:
+      tags:
+        - publicEndpoint
+        - meetup-v1.0.0
+        - meetup-v2.0.0
+      summary: Return all data related to the given meet up id
+      description: Returns all data associated with the given meet up. The meet up cannot be expired. The caller must be a member of the meetup.
+      operationId: getMeetup
+      parameters:
+        - name: ce-specversion
+          in: header
+          description: CloudEvent specversion header. The literal value 1.0
+          required: true
+          schema:
+            type: string
+            enum:
+              - "1.0"
+        - name: ce-id
+          in: header
+          description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+          required: true
+          schema:
+            type: string
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-time
+          in: header
+          description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+          required: true
+          schema:
+            type: string
+          example: 2022-03-01T04:00:01.000Z
+        - name: ce-source
+          in: header
+          description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+          required: true
+          schema:
+            type: string
+          example: /os/version/model/device-id
+        - name: X-App-Environment
+          in: header
+          description: The device's environment. This header is never set for production.
+          required: false
+          schema:
+            type: string
+            enum:
+              - qa
+              - alpha
+              - beta
+        - name: X-Device-Id
+          in: header
+          description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 3
+            type: string
+            example: uuid-string
+        - name: User-Agent
+          in: header
+          description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+          required: false
+          schema:
+            maxLength: 256
+            minLength: 3
+            type: string
+            example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+        - name: Authorization
+          in: header
+          description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+          required: true
+          schema:
+            type: string
+          example: Bearer <token-value>
+        - name: id
+          in: path
+          description: the id of the meet up
+          required: true
+          schema:
+            $ref: "#/components/schemas/meetupId"
+        - name: circleid
+          in: header
+          description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+          required: true
+          schema:
+            maxLength: 36
+            minLength: 36
+            type: string
+            format: uuid
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-type
+          in: header
+          description: CloudEvent type header. The type of the request.
+          required: true
+          schema:
+            type: string
+            enum:
+              - com.life360.meetups.get.v1
+      responses:
+        "200":
+          description: The meet up object
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403ForbiddenPublic"
+        "404":
+          description: Unknown or expired meet up
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+    delete:
+      tags:
+        - publicEndpoint
+        - meetup-v1.0.0
+        - adminRequired
+      summary: cancel or mark expired a meet up
+      description: "Cancel the meet up, or inform cloud that the meet up is expired. This can only be called by a meet up admin. Mobile will call this API when a meet up expires on client, until cloud is automatically able to expire meet ups  (phase 3 meet ups). If the meet up is expired on cloud, then cloud will treat this like an expiration. If the  meet up is not expired, then cloud will treat this like a cancel."
+      operationId: deleteMeetup
+      parameters:
+        - name: ce-specversion
+          in: header
+          description: CloudEvent specversion header. The literal value 1.0
+          required: true
+          schema:
+            type: string
+            enum:
+              - "1.0"
+        - name: ce-id
+          in: header
+          description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+          required: true
+          schema:
+            type: string
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-time
+          in: header
+          description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+          required: true
+          schema:
+            type: string
+          example: 2022-03-01T04:00:01.000Z
+        - name: ce-source
+          in: header
+          description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+          required: true
+          schema:
+            type: string
+          example: /os/version/model/device-id
+        - name: X-App-Environment
+          in: header
+          description: The device's environment. This header is never set for production.
+          required: false
+          schema:
+            type: string
+            enum:
+              - qa
+              - alpha
+              - beta
+        - name: X-Device-Id
+          in: header
+          description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 3
+            type: string
+            example: uuid-string
+        - name: User-Agent
+          in: header
+          description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+          required: false
+          schema:
+            maxLength: 256
+            minLength: 3
+            type: string
+            example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+        - name: Authorization
+          in: header
+          description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+          required: true
+          schema:
+            type: string
+          example: Bearer <token-value>
+        - name: id
+          in: path
+          description: the id of the meet up
+          required: true
+          schema:
+            $ref: "#/components/schemas/meetupId"
+        - name: circleid
+          in: header
+          description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+          required: true
+          schema:
+            maxLength: 36
+            minLength: 36
+            type: string
+            format: uuid
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-type
+          in: header
+          description: CloudEvent type header. The type of the request.
+          required: true
+          schema:
+            type: string
+            enum:
+              - com.life360.meetups.delete.v1
+      responses:
+        "204":
+          description: "Success. Meet up canceled, marked expired or not found."
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403ForbiddenAdmin"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+    patch:
+      tags:
+        - publicEndpoint
+        - meetup-v2.0.0
+        - adminRequired
+      summary: Edit a meet up
+      description: Edit a meet up. This can only be called by a meet up admin.
+      operationId: updateMeetup
+      parameters:
+        - name: ce-specversion
+          in: header
+          description: CloudEvent specversion header. The literal value 1.0
+          required: true
+          schema:
+            type: string
+            enum:
+              - "1.0"
+        - name: ce-id
+          in: header
+          description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+          required: true
+          schema:
+            type: string
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-time
+          in: header
+          description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+          required: true
+          schema:
+            type: string
+          example: 2022-03-01T04:00:01.000Z
+        - name: ce-source
+          in: header
+          description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+          required: true
+          schema:
+            type: string
+          example: /os/version/model/device-id
+        - name: X-App-Environment
+          in: header
+          description: The device's environment. This header is never set for production.
+          required: false
+          schema:
+            type: string
+            enum:
+              - qa
+              - alpha
+              - beta
+        - name: X-Device-Id
+          in: header
+          description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 3
+            type: string
+            example: uuid-string
+        - name: User-Agent
+          in: header
+          description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+          required: false
+          schema:
+            maxLength: 256
+            minLength: 3
+            type: string
+            example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+        - name: Authorization
+          in: header
+          description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+          required: true
+          schema:
+            type: string
+          example: Bearer <token-value>
+        - name: id
+          in: path
+          description: the id of the meet up
+          required: true
+          schema:
+            $ref: "#/components/schemas/meetupId"
+        - name: circleid
+          in: header
+          description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+          required: true
+          schema:
+            maxLength: 36
+            minLength: 36
+            type: string
+            format: uuid
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-type
+          in: header
+          description: CloudEvent type header. The type of the request.
+          required: true
+          schema:
+            type: string
+            enum:
+              - com.life360.meetups.edit.v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MeetupUpdateRequest"
+        required: true
+      responses:
+        "200":
+          description: The updated meet up object.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "400":
+          description: "ce-type header does not match expected value, missing/invalid CloudEvent header or request body. Nothing was specified in the request to be updated. There must be at least one attribute being updated fro the meet up."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                ExpectedTypeMismatch:
+                  value:
+                    error:
+                      code: "400"
+                      message: Error parsing request
+                      errors:
+                        - reason: Attempted to delete a circle that is not a meetup circle.
+                CeTypeHeaderMismatch:
+                  value:
+                    error:
+                      code: "400"
+                      message: Error parsing request
+                      errors:
+                        - reason: ce-type header does not match expected value.
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403ForbiddenAdmin"
+        "404":
+          description: Unknown or expired meet up
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/meetups/{id}/active:
+    get:
+      tags:
+        - publicEndpoint
+        - meetup-v1.0.0
+      summary: "Return HTTP 204 if the meet up is active and not expired, else, 404."
+      description: "The endpoint does not require the caller to be a member of the meet up. Return HTTP 204 if the meet up is active and not expired, else, 404."
+      operationId: isMeetupActive
+      parameters:
+        - name: ce-specversion
+          in: header
+          description: CloudEvent specversion header. The literal value 1.0
+          required: true
+          schema:
+            type: string
+            enum:
+              - "1.0"
+        - name: ce-id
+          in: header
+          description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+          required: true
+          schema:
+            type: string
+          example: 198ef0d9-744b-447b-b90f-c6a760032911
+        - name: ce-time
+          in: header
+          description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+          required: true
+          schema:
+            type: string
+          example: 2022-03-01T04:00:01.000Z
+        - name: ce-source
+          in: header
+          description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+          required: true
+          schema:
+            type: string
+          example: /os/version/model/device-id
+        - name: X-App-Environment
+          in: header
+          description: The device's environment. This header is never set for production.
+          required: false
+          schema:
+            type: string
+            enum:
+              - qa
+              - alpha
+              - beta
+        - name: X-Device-Id
+          in: header
+          description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+          required: true
+          schema:
+            maxLength: 128
+            minLength: 3
+            type: string
+            example: uuid-string
+        - name: User-Agent
+          in: header
+          description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+          required: false
+          schema:
+            maxLength: 256
+            minLength: 3
+            type: string
+            example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+        - name: Authorization
+          in: header
+          description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+          required: true
+          schema:
+            type: string
+          example: Bearer <token-value>
+        - name: id
+          in: path
+          description: the id of the meet up
+          required: true
+          schema:
+            $ref: "#/components/schemas/meetupId"
+        - name: ce-type
+          in: header
+          description: CloudEvent type header. The type of the request.
+          required: true
+          schema:
+            type: string
+            enum:
+              - com.life360.meetups.active.v1
+      responses:
+        "204":
+          description: The meet up exists and is not expired. A user can join the meet up if they have the invite code.
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "404":
+          description: Unknown or expired meet up
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+components:
+  schemas:
+    meetupId:
+      allOf:
+        - $ref: "#/components/schemas/CircleId"
+        - description: "The id of the meet up, which happens to be a circleId. Meet up ids can be passed to APIs that expect a circleId."
+    meetupName:
+      allOf:
+        - $ref: "#/components/schemas/CircleName"
+        - description: The name of the meet up.
+        - example: Meetup Disneyland
+    startTime:
+      allOf:
+        - $ref: "#/components/schemas/Life360TimeIso8601"
+        - description: The time the meet up will start. String of date/time in ISO-8601 UTC format. The start time must be before end time.
+    endTime:
+      allOf:
+        - $ref: "#/components/schemas/Life360TimeIso8601"
+        - description: The time the meet up will end. An expired meet up is excluded from the GET /meetups API. String of date/time in ISO-8601 UTC format. The end time must be after start time.
+    meetTime:
+      allOf:
+        - $ref: "#/components/schemas/Life360TimeIso8601"
+        - description: "The time the participants should actually meet during a meet up. String of date/time in ISO-8601 UTC format. Meet time must be equal to or after start time, and less than end time."
+    meetupNote:
+      maxLength: 280
+      minLength: 0
+      type: string
+      description: "Additional information regarding the meet up. For example, the note might specify where exactly to meet, and a pre-meet up time. The contents of the note is up to the caller."
+      example: Meet at "The Boastful Bard" at 6pm. We will venture forth downtown around 6:30pm.
+    MeetupMetaDataRequired:
+      required:
+        - creatorUserId
+        - endTime
+        - meetTime
+        - name
+        - startTime
+        - updated
+      type: object
+      properties:
+        creatorUserId:
+          allOf:
+            - $ref: "#/components/schemas/Life360UserId"
+            - description: The Life360 user that is the meet up admin.
+        updated:
+          allOf:
+            - $ref: "#/components/schemas/Life360TimeIso8601"
+            - description: The last time details for a meet up were updated. String of date/time in ISO-8601 UTC format.
+        name:
+          $ref: "#/components/schemas/meetupName"
+        startTime:
+          $ref: "#/components/schemas/startTime"
+        endTime:
+          $ref: "#/components/schemas/endTime"
+        meetTime:
+          $ref: "#/components/schemas/meetTime"
+        note:
+          $ref: "#/components/schemas/meetupNote"
+      description: The meetup meta data. Any changes to this data updates the "updated" time.
+    MeetupCreateRequest:
+      required:
+        - endTime
+        - meetTime
+        - name
+        - startTime
+      properties:
+        name:
+          $ref: "#/components/schemas/meetupName"
+        startTime:
+          $ref: "#/components/schemas/startTime"
+        endTime:
+          $ref: "#/components/schemas/endTime"
+        meetTime:
+          $ref: "#/components/schemas/meetTime"
+        note:
+          $ref: "#/components/schemas/meetupNote"
+      description: A meet up. A meet up has a start/stop times
+    MeetupUpdateRequest:
+      properties:
+        name:
+          $ref: "#/components/schemas/meetupName"
+        startTime:
+          $ref: "#/components/schemas/startTime"
+        endTime:
+          $ref: "#/components/schemas/endTime"
+        meetTime:
+          $ref: "#/components/schemas/meetTime"
+        note:
+          $ref: "#/components/schemas/meetupNote"
+      description: A meet up. A meet up has a start/stop times
+    MeetupGetResponse:
+      required:
+        - id
+        - metadata
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/meetupId"
+        metadata:
+          $ref: "#/components/schemas/MeetupMetaDataRequired"
+      description: A meet up. A meet up has start/stop times
+    InviteResponse:
+      type: object
+      properties:
+        invite:
+          $ref: "#/components/schemas/InviteResponse_invite"
+      description: Meet up invite code and deeplink. This property is optional and will not be included in the response when tumbler is down.
+    ErrorResponse:
+      required:
+        - error
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorResponse_error"
+      description: "Common error response format ([com.life360.common.restutil.dto.ErrorDto](https://github.com/life360/common-restutil/blob/develop/src/main/java/com/life360/common/restutil/dto/ErrorDto.java))"
+      example:
+        error:
+          code: "404"
+          message: Thank you Mario! But our princess is in another castle!
+          errors:
+            - reason: Bowser is extremely annoying
+            - reason: Evil forces have attacked
+    CircleId:
+      maxLength: 36
+      minLength: 1
+      type: string
+      description: The id of the circle
+      format: uuid
+      example: c7f10fa7-7609-4baa-80e1-9ce2107a4596
+    CircleName:
+      maxLength: 60
+      minLength: 1
+      type: string
+      description: The name of the circle. The value must be alpha-numeric.
+      example: Family
+    Life360TimeIso8601:
+      type: string
+      description: String of date/time in ISO-8601 UTC format. The timezone must be 'Z' and milleseconds must have three digits.
+      format: date-time
+      example: 2022-03-01T04:00:01Z
+    Life360UserId:
+      maxLength: 36
+      minLength: 1
+      type: string
+      description: A identifier for the user unique to Life360 cloud.
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    CircleInviteCode:
+      type: string
+      description: 6 letter code that a user can use to join a circle. The code uniquely identifies the circle and has a TTL.
+      example: FFEMAX
+    CircleInviteDeeplink:
+      type: string
+      description: "A deeplink generated by branch.io that when clicked, prompts the user to join the circle. The link is a short link hosted by branch.io."
+      example: https://i.lf360.co/some...uri
+    CircleInviteCodeExpiry:
+      description: The time the code will expire. String of date/time in ISO-8601 UTC format. The timezone must be 'Z' and milleseconds must have digits.
+      allOf:
+        - $ref: "#/components/schemas/Life360TimeIso8601"
+    inline_response_200:
+      required:
+        - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/inline_response_200_data"
+    inline_response_200_1:
+      required:
+        - data
+      type: object
+      properties:
+        data:
+          allOf:
+            - $ref: "#/components/schemas/MeetupGetResponse"
+            - $ref: "#/components/schemas/InviteResponse"
+    inline_response_200_2:
+      required:
+        - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/MeetupGetResponse"
+    InviteResponse_invite:
+      required:
+        - code
+        - deeplink
+        - expiry
+        - message
+      type: object
+      properties:
+        code:
+          allOf:
+            - $ref: "#/components/schemas/CircleInviteCode"
+            - description: 6 letter code that a user can use to join a meet up. The code uniquely identifies the meet up and has a TTL.
+        deeplink:
+          allOf:
+            - $ref: "#/components/schemas/CircleInviteDeeplink"
+            - description: "A deeplink generated by branch.io that when clicked, prompts the user to join the meet up. The link is a short link hosted by branch.io."
+        expiry:
+          $ref: "#/components/schemas/CircleInviteCodeExpiry"
+        message:
+          type: string
+          description: A message that can be used to include in a text message when a user shares a meet up with another person. The message is translated to the locale of the caller. This message typically says something like "Join my Meet Up! Click here to download the app." (text is only an example)
+          example: Join my Meet Up! Click here to download the app.
+    ErrorResponse_error_errors:
+      required:
+        - reason
+      type: object
+      properties:
+        reason:
+          minLength: 1
+          type: string
+          description: One of additional error messages
+      description: Additional error message(s)
+    ErrorResponse_error:
+      required:
+        - code
+        - message
+      type: object
+      properties:
+        code:
+          type: string
+          description: "Error code, which uniquely designates an error in the scope of the operation"
+        message:
+          minLength: 1
+          type: string
+          description: Any additional information describing an error occurred
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorResponse_error_errors"
+    inline_response_200_data:
+      required:
+        - items
+      type: object
+      properties:
+        items:
+          minItems: 0
+          type: array
+          items:
+            $ref: "#/components/schemas/MeetupGetResponse"
+  responses:
+    "403ForbiddenAdmin":
+      description: "User is not authorized for endpoint, invalid access token, or user is not a meet up admin."
+    "400InvalidParam":
+      description: "ce-type header does not match expected value, missing/invalid CloudEvent header or request body"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            BadRequest:
+              value:
+                error:
+                  code: "400"
+                  message: Error parsing request
+                  errors:
+                    - reason: ce-id must not be blank
+    "401Unauthorized":
+      description: User is not authorized for this endpoint. The Authentication header is missing or invalid.
+    "429TooManyRequests":
+      description: "Something has gone wrong, we need to disable the service and tell the clients to not submit any more requests. This response is also returned when an API is hit too frequently."
+      headers:
+        Retry-After:
+          description: a number of seconds to wait until you retry the request.
+          schema:
+            type: number
+    "500ServerError":
+      description: Unrecoverable server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            UnknownServerError:
+              value:
+                error:
+                  code: "500"
+                  message: Internal Server Error
+                  errors:
+                    - reason: Unexpected server error servicing request.
+    "502DownstreamError":
+      description: There was an error with a downstream service or database.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            BadGatewayError:
+              value:
+                error:
+                  code: "502"
+                  message: Bad Gateway
+                  errors:
+                    - reason: Error occurred servicing request.
+    "503ServiceUnavailable":
+      description: The server is not ready to handle the request.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            ServiceUnavailableError:
+              value:
+                error:
+                  code: "503"
+                  message: Service Unavailable
+                  errors:
+                    - reason: The service is down.
+    "403ForbiddenPublic":
+      description: User is not authorized for endpoint
+  parameters:
+    meetupId:
+      name: id
+      in: path
+      description: the id of the meet up
+      required: true
+      schema:
+        $ref: "#/components/schemas/meetupId"
+    cespecversionParam:
+      name: ce-specversion
+      in: header
+      description: CloudEvent specversion header. The literal value 1.0
+      required: true
+      schema:
+        type: string
+        enum:
+          - "1.0"
+    ceidParam:
+      name: ce-id
+      in: header
+      description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+      required: true
+      schema:
+        type: string
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    cetimeParam:
+      name: ce-time
+      in: header
+      description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+      required: true
+      schema:
+        type: string
+      example: 2022-03-01T04:00:01.000Z
+    cesourceDeviceParam:
+      name: ce-source
+      in: header
+      description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+      required: true
+      schema:
+        type: string
+      example: /os/version/model/device-id
+    appenvHeader:
+      name: X-App-Environment
+      in: header
+      description: The device's environment. This header is never set for production.
+      required: false
+      schema:
+        type: string
+        enum:
+          - qa
+          - alpha
+          - beta
+    deviceIdHeader:
+      name: X-Device-Id
+      in: header
+      description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+      required: true
+      schema:
+        maxLength: 128
+        minLength: 3
+        type: string
+        example: uuid-string
+    userAgentHeader:
+      name: User-Agent
+      in: header
+      description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+      required: false
+      schema:
+        maxLength: 256
+        minLength: 3
+        type: string
+        example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+    life360AuthorizationHeader:
+      name: Authorization
+      in: header
+      description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+      required: true
+      schema:
+        type: string
+      example: Bearer <token-value>
+    CircleIdHeader:
+      name: circleid
+      in: header
+      description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+        format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911

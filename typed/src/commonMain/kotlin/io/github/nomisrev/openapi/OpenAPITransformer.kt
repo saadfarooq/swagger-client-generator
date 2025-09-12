@@ -137,6 +137,7 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
   /** Gathers all "top-level", or components schemas. */
   fun schemas(): List<Model> =
     openAPI.components.schemas.map { (name, refOrSchema) ->
+        println(" ------------> Processing: $name")
       when (val resolved = refOrSchema.resolve()) {
         is Resolved.Ref -> throw IllegalStateException("Remote schemas not supported yet.")
         is Resolved.Value -> Resolved.Ref(name, resolved.value).toModel(Named(name)).value

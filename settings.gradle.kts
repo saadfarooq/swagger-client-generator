@@ -10,4 +10,3 @@ dependencyResolutionManagement {
 include("generator")
 include("parser")
 include("typed")
-//includeBuild("output/ScheduledAlerts/1.1.0/kotlin")

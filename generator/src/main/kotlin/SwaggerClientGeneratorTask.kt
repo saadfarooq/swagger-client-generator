@@ -15,6 +15,12 @@ import kotlin.io.path.*
  * Usage: ./gradlew generateApiClient -Pyaml=path/to/api.yaml
  */
 fun main(args: Array<String>) {
+//    if (args.isEmpty()) {
+//        println("❌ Error: YAML file path is required")
+//        println("Usage: ./gradlew generateApiClient -Pyaml=path/to/api.yaml")
+//        return
+//    }
+    
     if (args.isEmpty()) {
         println("❌ Error: YAML file path is required")
         println("Usage: ./gradlew generateApiClient -Pyaml=path/to/api.yaml")
@@ -133,6 +139,8 @@ class SwaggerClientGenerator {
         // Convert OpenAPI to our internal format
         val operations = convertOpenApiToOperations(openApi)
         val models = convertOpenApiToModels(openApi)
+
+        println("   Generated ${models.size} Kotlin model files")
         
         // Generate Retrofit API
         val apiFile = retrofitGenerator.generateRetrofitApi(
@@ -186,7 +194,7 @@ class SwaggerClientGenerator {
         
         // Generate Swift code content
         println("🔨 Generating Swift methods and models...")
-        val generatedMethods = generateSwiftMethods(operations, models)
+        val generatedMethods = generateSwiftMethods(operations, models, metadata)
         val generatedModels = generateSwiftModels(models)
         
         println("📝 Generated ${operations.size} Swift methods and ${models.size} models")
@@ -291,6 +299,13 @@ class SwaggerClientGenerator {
                     else -> "UnknownObject"
                 }
             }
+            is Model.Enum.Closed -> {
+                // Handle enum types - extract name from context
+                when (val context = model.context) {
+                    is NamingContext.Named -> toPascalCase(context.name)
+                    else -> "UnknownEnum"
+                }
+            }
             is Model.Collection.List -> {
                 val innerName = extractModelName(model.inner)
                 if (innerName != null) "List<$innerName>" else "List<Any>"
@@ -334,7 +349,30 @@ class SwaggerClientGenerator {
                         description = model.description
                     )
                 }
-                else -> null // Skip non-object models for now
+                is Model.Enum.Closed -> {
+                    // Handle enum types
+                    val modelName = when (val context = model.context) {
+                        is NamingContext.Named -> toPascalCase(context.name)
+                        else -> "UnknownEnum"
+                    }
+                    
+                    // Create a special enum model with enum values as a property
+                    DataModel(
+                        name = modelName,
+                        properties = listOf(
+                            ModelProperty(
+                                name = "rawValue",
+                                type = "String",
+                                required = true,
+                                description = "The raw string value of the enum"
+                            )
+                        ),
+                        description = model.description,
+                        isEnum = true,
+                        enumValues = model.values
+                    )
+                }
+                else -> null // Skip other model types for now
             }
         }
     }
@@ -430,11 +468,12 @@ class SwaggerClientGenerator {
                     is Model.Primitive.Unit -> "Void"
                 }
             }
-            else -> "Any"
+            else -> "String" // Use String as fallback for Codable compliance
         }
     }
     
-    private fun generateSwiftMethods(operations: List<SwiftApiOperation>, models: List<SwiftDataModel>): String {
+    private fun generateSwiftMethods(operations: List<SwiftApiOperation>, models: List<SwiftDataModel>, metadata: ApiMetadata): String {
+        val apiName = metadata.name
         return operations.joinToString("\n\n") { operation ->
             val parameters = operation.parameters.joinToString(", ") { "${it.name}: ${it.type}" }
             val requestBodyParam = if (operation.requestBodyType != null) {
@@ -458,7 +497,7 @@ class SwaggerClientGenerator {
         let url = baseURL + "${pathWithReplacements}"
         
         guard let requestURL = URL(string: url) else {
-            throw ${toPascalCase(operation.functionName.substringBefore("API"))}Error.invalidURL
+            throw ${apiName}Error.invalidURL
         }
         
         var request = URLRequest(url: requestURL)
@@ -475,18 +514,18 @@ class SwaggerClientGenerator {
         let (data, response) = try await URLSession.shared.data(for: request)
         
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw ${toPascalCase(operation.functionName.substringBefore("API"))}Error.networkError(NSError(domain: "InvalidResponse", code: 0))
+            throw ${apiName}Error.networkError(NSError(domain: "InvalidResponse", code: 0))
         }
         
         guard 200...299 ~= httpResponse.statusCode else {
             let errorMessage = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw ${toPascalCase(operation.functionName.substringBefore("API"))}Error.serverError(httpResponse.statusCode, errorMessage)
+            throw ${apiName}Error.serverError(httpResponse.statusCode, errorMessage)
         }
         
         ${if (returnType != "Void") {
             """
         guard !data.isEmpty else {
-            throw ${toPascalCase(operation.functionName.substringBefore("API"))}Error.noData
+            throw ${apiName}Error.noData
         }
         
         let decoder = JSONDecoder()
@@ -507,7 +546,10 @@ class SwaggerClientGenerator {
             }
             
             val documentation = if (!model.documentation.isNullOrEmpty()) {
-                "/// ${model.documentation}\n"
+                // Replace any line breaks with spaces and create a single-line comment
+                val singleLineDoc = model.documentation.replace("\n", " ").replace("\r", " ").trim()
+                println("🔍 DEBUG: Model ${model.name} - Raw doc: '${model.documentation}' -> Single line: '$singleLineDoc'")
+                "/// $singleLineDoc\n"
             } else ""
             
             """${documentation}public struct ${model.name}: Codable {

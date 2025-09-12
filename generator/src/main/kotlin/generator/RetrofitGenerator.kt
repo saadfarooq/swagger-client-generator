@@ -153,56 +153,97 @@ class RetrofitGenerator {
         packageName: String
     ): List<FileSpec> {
         return models.map { model ->
-            val classBuilder = TypeSpec.classBuilder(model.name)
-                .addModifiers(KModifier.INTERNAL, KModifier.DATA)
-            
-            // Add class-level KDoc if description is available
-            if (!model.description.isNullOrEmpty()) {
-                classBuilder.addKdoc(model.description)
-            }
-            
-            val constructorBuilder = FunSpec.constructorBuilder()
-            
-            model.properties.forEach { property ->
-                val propertyType = mapToKotlinType(property.type)
-                val isNullable = property.required != true
+            if (model.isEnum) {
+                // Generate enum class
+                val enumBuilder = TypeSpec.enumBuilder(model.name)
+                    .addModifiers(KModifier.INTERNAL)
                 
-                val finalType = if (isNullable && propertyType != String::class.asTypeName()) {
-                    propertyType.copy(nullable = true)
-                } else {
-                    propertyType
+                // Add class-level KDoc if description is available
+                if (!model.description.isNullOrEmpty()) {
+                    enumBuilder.addKdoc(model.description)
                 }
                 
-                val paramBuilder = ParameterSpec.builder(property.name, finalType)
-                if (isNullable) {
-                    paramBuilder.defaultValue("null")
-                } else if (property.type == "array") {
-                    paramBuilder.defaultValue("emptyList()")
+                // Add enum constants
+                model.enumValues.forEach { value ->
+                    val constantName = value.uppercase().replace("-", "_").replace(" ", "_")
+                    enumBuilder.addEnumConstant(
+                        constantName,
+                        TypeSpec.anonymousClassBuilder()
+                            .addSuperclassConstructorParameter("\"%L\"", value)
+                            .build()
+                    )
                 }
                 
-                constructorBuilder.addParameter(paramBuilder.build())
+                // Add primary constructor with value parameter
+                enumBuilder.primaryConstructor(
+                    FunSpec.constructorBuilder()
+                        .addParameter("value", String::class)
+                        .build()
+                )
                 
-                val propertyBuilder = PropertySpec.builder(property.name, finalType)
-                    .initializer(property.name)
+                // Add value property
+                enumBuilder.addProperty(
+                    PropertySpec.builder("value", String::class)
+                        .initializer("value")
+                        .build()
+                )
                 
-                // Add property KDoc if description is available
-                if (!property.description.isNullOrEmpty()) {
-                    propertyBuilder.addKdoc(property.description)
+                FileSpec.builder("$packageName.model", model.name)
+                    .addType(enumBuilder.build())
+                    .build()
+            } else {
+                // Generate regular data class
+                val classBuilder = TypeSpec.classBuilder(model.name)
+                    .addModifiers(KModifier.INTERNAL, KModifier.DATA)
+                
+                // Add class-level KDoc if description is available
+                if (!model.description.isNullOrEmpty()) {
+                    classBuilder.addKdoc(model.description)
                 }
                 
-                classBuilder.addProperty(propertyBuilder.build())
-            }
-            
-            classBuilder.primaryConstructor(constructorBuilder.build())
-            
-            FileSpec.builder("$packageName.model", model.name)
-                .addType(classBuilder.build())
-                .apply {
-                    if (model.properties.any { it.type == "datetime" }) {
-                        addImport("java.time", "ZonedDateTime")
+                val constructorBuilder = FunSpec.constructorBuilder()
+                
+                model.properties.forEach { property ->
+                    val propertyType = mapToKotlinType(property.type)
+                    val isNullable = property.required != true
+                    
+                    val finalType = if (isNullable && propertyType != String::class.asTypeName()) {
+                        propertyType.copy(nullable = true)
+                    } else {
+                        propertyType
                     }
+                    
+                    val paramBuilder = ParameterSpec.builder(property.name, finalType)
+                    if (isNullable) {
+                        paramBuilder.defaultValue("null")
+                    } else if (property.type == "array") {
+                        paramBuilder.defaultValue("emptyList()")
+                    }
+                    
+                    constructorBuilder.addParameter(paramBuilder.build())
+                    
+                    val propertyBuilder = PropertySpec.builder(property.name, finalType)
+                        .initializer(property.name)
+                    
+                    // Add property KDoc if description is available
+                    if (!property.description.isNullOrEmpty()) {
+                        propertyBuilder.addKdoc(property.description)
+                    }
+                    
+                    classBuilder.addProperty(propertyBuilder.build())
                 }
-                .build()
+                
+                classBuilder.primaryConstructor(constructorBuilder.build())
+                
+                FileSpec.builder("$packageName.model", model.name)
+                    .addType(classBuilder.build())
+                    .apply {
+                        if (model.properties.any { it.type == "datetime" }) {
+                            addImport("java.time", "ZonedDateTime")
+                        }
+                    }
+                    .build()
+            }
         }
     }
     
@@ -248,7 +289,9 @@ data class RequestBody(
 data class DataModel(
     val name: String,
     val properties: List<ModelProperty>,
-    val description: String? = null
+    val description: String? = null,
+    val isEnum: Boolean = false,
+    val enumValues: List<String> = emptyList()
 )
 
 data class ModelProperty(
