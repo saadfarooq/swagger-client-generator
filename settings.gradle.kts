@@ -10,3 +10,4 @@ dependencyResolutionManagement {
 include("generator")
 include("parser")
 include("typed")
+include("playground")
