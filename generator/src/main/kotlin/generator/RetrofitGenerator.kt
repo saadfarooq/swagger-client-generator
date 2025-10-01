@@ -12,7 +12,6 @@ class RetrofitGenerator {
         operations: List<ApiOperation>
     ): FileSpec {
         val apiInterfaceBuilder = TypeSpec.interfaceBuilder("${apiName}RetrofitApi")
-            .addModifiers(KModifier.INTERNAL)
         
         operations.forEach { operation ->
             apiInterfaceBuilder.addFunction(createRetrofitFunction(operation, packageName))
@@ -154,7 +153,6 @@ class RetrofitGenerator {
             if (model.isEnum) {
                 // Generate enum class
                 val enumBuilder = TypeSpec.enumBuilder(model.name)
-                    .addModifiers(KModifier.INTERNAL)
                 
                 // Add class-level KDoc if description is available
                 if (!model.description.isNullOrEmpty()) {
@@ -192,7 +190,7 @@ class RetrofitGenerator {
             } else {
                 // Generate regular data class
                 val classBuilder = TypeSpec.classBuilder(model.name)
-                    .addModifiers(KModifier.INTERNAL, KModifier.DATA)
+                    .addModifiers(KModifier.DATA)
                 
                 // Add class-level KDoc if description is available
                 if (!model.description.isNullOrEmpty()) {
@@ -204,8 +202,8 @@ class RetrofitGenerator {
                 model.properties.forEach { property ->
                     val propertyType = mapToKotlinType(property.type, packageName)
                     val isNullable = property.required != true
-                    
-                    val finalType = if (isNullable && propertyType != String::class.asTypeName()) {
+
+                    val finalType = if (isNullable) {
                         propertyType.copy(nullable = true)
                     } else {
                         propertyType
