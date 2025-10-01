@@ -15,7 +15,7 @@ class RetrofitGenerator {
             .addModifiers(KModifier.INTERNAL)
         
         operations.forEach { operation ->
-            apiInterfaceBuilder.addFunction(createRetrofitFunction(operation))
+            apiInterfaceBuilder.addFunction(createRetrofitFunction(operation, packageName))
         }
         
         // Collect all model types used in operations for imports
@@ -34,10 +34,7 @@ class RetrofitGenerator {
             .addImport("retrofit2", "Response")
             .addImport("retrofit2.http", "Body", "DELETE", "GET", "PATCH", "POST", "Path")
         
-        // Add imports for model classes
-        modelTypes.forEach { modelType ->
-            fileBuilder.addImport("$packageName.model", modelType)
-        }
+        // Model types are now properly package-qualified, so KotlinPoet handles imports automatically
         
         return fileBuilder.build()
     }
@@ -65,7 +62,7 @@ class RetrofitGenerator {
         }
     }
     
-    private fun createRetrofitFunction(operation: ApiOperation): FunSpec {
+    private fun createRetrofitFunction(operation: ApiOperation, packageName: String): FunSpec {
         val builder = FunSpec.builder(operation.functionName)
             .addModifiers(KModifier.ABSTRACT, KModifier.SUSPEND)
         
@@ -105,7 +102,7 @@ class RetrofitGenerator {
         
         operation.requestBody?.let { requestBody ->
             builder.addParameter(
-                ParameterSpec.builder("body", parseTypeName(requestBody.typeName))
+                ParameterSpec.builder("body", parseTypeName(requestBody.typeName, packageName))
                     .addAnnotation(
                         AnnotationSpec.builder(ClassName("retrofit2.http", "Body")).build()
                     )
@@ -114,7 +111,7 @@ class RetrofitGenerator {
         }
         
         val responseType = if (operation.responseType != null) {
-            parseTypeName(operation.responseType)
+            parseTypeName(operation.responseType, packageName)
         } else {
             Unit::class.asClassName()
         }
@@ -127,13 +124,11 @@ class RetrofitGenerator {
         return builder.build()
     }
     
-    private fun parseTypeName(typeString: String): TypeName {
-        println("🔍 Parsing type: '$typeString'")
+    private fun parseTypeName(typeString: String, packageName: String = ""): TypeName {
         return when {
             typeString.startsWith("List<") && typeString.endsWith(">") -> {
                 val innerType = typeString.substring(5, typeString.length - 1)
-                println("  → List with inner type: '$innerType'")
-                List::class.asClassName().parameterizedBy(parseTypeName(innerType))
+                List::class.asClassName().parameterizedBy(parseTypeName(innerType, packageName))
             }
             typeString == "String" -> String::class.asClassName()
             typeString == "Int" -> Int::class.asClassName()  
@@ -142,8 +137,11 @@ class RetrofitGenerator {
             typeString == "Double" -> Double::class.asClassName()
             typeString == "Float" -> Float::class.asClassName()
             else -> {
-                println("  → Custom class: '$typeString'")
-                ClassName("", typeString) // Custom model class
+                if (packageName.isNotEmpty()) {
+                    ClassName("$packageName.model", typeString) // Custom model class in model package
+                } else {
+                    ClassName("", typeString) // Fallback for backwards compatibility
+                }
             }
         }
     }
@@ -204,7 +202,7 @@ class RetrofitGenerator {
                 val constructorBuilder = FunSpec.constructorBuilder()
                 
                 model.properties.forEach { property ->
-                    val propertyType = mapToKotlinType(property.type)
+                    val propertyType = mapToKotlinType(property.type, packageName)
                     val isNullable = property.required != true
                     
                     val finalType = if (isNullable && propertyType != String::class.asTypeName()) {
@@ -247,10 +245,10 @@ class RetrofitGenerator {
         }
     }
     
-    private fun mapToKotlinType(type: String): TypeName {
+    private fun mapToKotlinType(type: String, packageName: String): TypeName {
         // Handle parameterized types first
         if (type.contains("<") && type.contains(">")) {
-            return parseTypeName(type)
+            return parseTypeName(type, packageName)
         }
         
         return when (type.lowercase()) {
@@ -262,7 +260,7 @@ class RetrofitGenerator {
             "float" -> Float::class.asTypeName()
             "datetime", "zoneddatetime" -> ClassName("java.time", "ZonedDateTime")
             "array" -> ClassName("kotlin.collections", "List").parameterizedBy(STAR)
-            else -> ClassName("", type) // Simple custom model class
+            else -> ClassName("$packageName.model", type) // Custom model class in model package
         }
     }
 }
