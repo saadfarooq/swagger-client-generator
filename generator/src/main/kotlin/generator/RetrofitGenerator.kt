@@ -2,6 +2,7 @@ package generator
 
 import com.squareup.kotlinpoet.*
 import com.squareup.kotlinpoet.ParameterizedTypeName.Companion.parameterizedBy
+import kotlinx.serialization.SerialName
 import java.time.ZonedDateTime
 
 class RetrofitGenerator {
@@ -161,13 +162,26 @@ class RetrofitGenerator {
                 
                 // Add enum constants
                 model.enumValues.forEach { value ->
-                    val constantName = value.uppercase().replace("-", "_").replace(" ", "_")
-                    enumBuilder.addEnumConstant(
-                        constantName,
-                        TypeSpec.anonymousClassBuilder()
-                            .addSuperclassConstructorParameter("\"%L\"", value)
-                            .build()
-                    )
+                    // Sanitize enum constant name: replace non-alphanumeric chars with _, collapse multiple _
+                    val constantName = value
+                        .uppercase()
+                        .replace(Regex("[^A-Z0-9]"), "_")
+                        .replace(Regex("_+"), "_")
+                        .trim('_')
+
+                    val anonymousClassBuilder = TypeSpec.anonymousClassBuilder()
+                        .addSuperclassConstructorParameter("\"%L\"", value)
+
+                    // Add @SerialName if the constant name differs from the original value
+                    if (constantName != value) {
+                        anonymousClassBuilder.addAnnotation(
+                            AnnotationSpec.builder(SerialName::class)
+                                .addMember("\"%L\"", value)
+                                .build()
+                        )
+                    }
+
+                    enumBuilder.addEnumConstant(constantName, anonymousClassBuilder.build())
                 }
                 
                 // Add primary constructor with value parameter

@@ -9,7 +9,8 @@ dependencies {
 
   implementation(libs.kotlinpoet)
   implementation(libs.swiftpoet)
-  
+  implementation(libs.json) // kotlinx.serialization for @SerialName
+
   // For file operations and YAML processing
   implementation("com.fasterxml.jackson.core:jackson-core:2.16.0")
   implementation("com.fasterxml.jackson.module:jackson-module-kotlin:2.16.0")

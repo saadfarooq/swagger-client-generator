@@ -38,84 +38,92 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
     }
 
   fun routes(): List<Route> =
-    operations().map { (path, method, operation) ->
-      val parts = path.segments()
+    operations().mapNotNull { (path, method, operation) ->
+      try {
+        val parts = path.segments()
 
-      fun context(context: NamingContext): NamingContext =
-        when (parts.size) {
-          0 -> context
-          1 -> NamingContext.Nested(context, Named(parts[0]))
-          else ->
-            NamingContext.Nested(
-              context,
-              parts.drop(1).fold<String, NamingContext>(Named(parts[0])) { acc, part ->
-                NamingContext.Nested(Named(part), acc)
-              },
-            )
-        }
+        fun context(context: NamingContext): NamingContext =
+          when (parts.size) {
+            0 -> context
+            1 -> NamingContext.Nested(context, Named(parts[0]))
+            else ->
+              NamingContext.Nested(
+                context,
+                parts.drop(1).fold<String, NamingContext>(Named(parts[0])) { acc, part ->
+                  NamingContext.Nested(Named(part), acc)
+                },
+              )
+          }
 
-      val inputs = operation.input(::context)
-      val nestedInput = inputs.mapNotNull { (it as? Resolved.Value)?.value }
-      val nestedResponses =
-        operation.responses.responses.mapNotNull { (_, refOrResponse) ->
-          when (refOrResponse) {
-            is ReferenceOr.Reference -> null
-            is ReferenceOr.Value -> {
-              val resolved =
-                refOrResponse.value.content
-                  .getOrElse("application/json") { null }
-                  ?.schema
-                  ?.resolve() ?: return@mapNotNull null
-              val context =
-                resolved.namedOr {
-                  val operationId =
-                    requireNotNull(operation.operationId) {
-                      "OperationId is required for request body inline schemas. Otherwise we cannot generate OperationIdRequest class name"
-                    }
-                  context(NamingContext.RouteBody(operationId, "Response"))
-                }
-              (resolved.toModel(context) as? Resolved.Value)?.value
+        val inputs = operation.input(::context)
+        val nestedInput = inputs.mapNotNull { (it as? Resolved.Value)?.value }
+        val nestedResponses =
+          operation.responses.responses.mapNotNull { (_, refOrResponse) ->
+            when (refOrResponse) {
+              is ReferenceOr.Reference -> null
+              is ReferenceOr.Value -> {
+                val resolved =
+                  refOrResponse.value.content
+                    .getOrElse("application/json") { null }
+                    ?.schema
+                    ?.resolve() ?: return@mapNotNull null
+                val context =
+                  resolved.namedOr {
+                    val operationId =
+                      requireNotNull(operation.operationId) {
+                        "OperationId is required for request body inline schemas. Otherwise we cannot generate OperationIdRequest class name"
+                      }
+                    context(NamingContext.RouteBody(operationId, "Response"))
+                  }
+                (resolved.toModel(context) as? Resolved.Value)?.value
+              }
             }
           }
-        }
 
-      val json =
-        operation.requestBody
-          ?.valueOrNull()
-          ?.content
-          ?.getOrElse("application/json") { null }
-          ?.schema
-          ?.resolve()
+        val json =
+          operation.requestBody
+            ?.valueOrNull()
+            ?.content
+            ?.getOrElse("application/json") { null }
+            ?.schema
+            ?.resolve()
 
-      val nestedBody =
-        json
-          ?.namedOr {
-            val name =
-              requireNotNull(operation.operationId?.let { Named("${it}Request") }) {
-                "OperationId is required for request body inline schemas. Otherwise we cannot generate OperationIdRequest class name"
-              }
-            context(name)
-          }
-          ?.let { (json.toModel(it) as? Resolved.Value)?.value }
-          .let(::listOfNotNull)
+        val nestedBody =
+          json
+            ?.namedOr {
+              val name =
+                requireNotNull(operation.operationId?.let { Named("${it}Request") }) {
+                  "OperationId is required for request body inline schemas. Otherwise we cannot generate OperationIdRequest class name"
+                }
+              context(name)
+            }
+            ?.let { (json.toModel(it) as? Resolved.Value)?.value }
+            .let(::listOfNotNull)
 
-      println("--------> route: ${operation.operationId}")
+        println("--------> route: ${operation.operationId}")
 
-      Route(
-        operationId = operation.operationId,
-        summary = operation.summary,
-        path = path,
-        method = method,
-        body = toRequestBody(operation, operation.requestBody?.get(), ::context),
-        input =
-          inputs.zip(operation.parameters) { model, p ->
-            val param = p.get()
-            Route.Input(param.name, model.value, param.required, param.input, param.description)
-          },
-        returnType = toResponses(operation, ::context),
-        extensions = operation.extensions,
-        nested = nestedInput + nestedResponses + nestedBody,
-      )
+        Route(
+          operationId = operation.operationId,
+          summary = operation.summary,
+          path = path,
+          method = method,
+          body = toRequestBody(operation, operation.requestBody?.get(), ::context),
+          input =
+            inputs.zip(operation.parameters) { model, p ->
+              val param = p.get()
+              Route.Input(param.name, model.value, param.required, param.input, param.description)
+            },
+          returnType = toResponses(operation, ::context),
+          extensions = operation.extensions,
+          nested = nestedInput + nestedResponses + nestedBody,
+        )
+      } catch (e: IllegalArgumentException) {
+        System.err.println("⚠️  Warning: Skipping ${method.value} $path - ${e.message}")
+        null
+      } catch (e: IllegalStateException) {
+        System.err.println("⚠️  Warning: Skipping ${method.value} $path - ${e.message}")
+        null
+      }
     }
 
   fun Operation.input(create: (NamingContext) -> NamingContext): List<Resolved<Model>> =
