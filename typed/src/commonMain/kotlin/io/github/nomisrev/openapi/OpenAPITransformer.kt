@@ -123,6 +123,9 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
       } catch (e: IllegalStateException) {
         System.err.println("⚠️  Warning: Skipping ${method.value} $path - ${e.message}")
         null
+      } catch (e: NotImplementedError) {
+        System.err.println("⚠️  Warning: Skipping ${method.value} $path - ${e.message}")
+        null
       }
     }
 
@@ -144,11 +147,22 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
 
   /** Gathers all "top-level", or components schemas. */
   fun schemas(): List<Model> =
-    openAPI.components.schemas.map { (name, refOrSchema) ->
+    openAPI.components.schemas.mapNotNull { (name, refOrSchema) ->
+      try {
         println(" ------------> Processing: $name")
-      when (val resolved = refOrSchema.resolve()) {
-        is Resolved.Ref -> throw IllegalStateException("Remote schemas not supported yet.")
-        is Resolved.Value -> Resolved.Ref(name, resolved.value).toModel(Named(name)).value
+        when (val resolved = refOrSchema.resolve()) {
+          is Resolved.Ref -> throw IllegalStateException("Remote schemas not supported yet.")
+          is Resolved.Value -> Resolved.Ref(name, resolved.value).toModel(Named(name)).value
+        }
+      } catch (e: IllegalArgumentException) {
+        System.err.println("⚠️  Warning: Skipping schema $name - ${e.message}")
+        null
+      } catch (e: IllegalStateException) {
+        System.err.println("⚠️  Warning: Skipping schema $name - ${e.message}")
+        null
+      } catch (e: NotImplementedError) {
+        System.err.println("⚠️  Warning: Skipping schema $name - ${e.message}")
+        null
       }
     }
 
@@ -686,7 +700,8 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
         ?.entries
         ?.associate { (contentType, mediaType) ->
           when {
-            ContentType.Application.Xml.match(contentType) -> TODO("Add support for XML.")
+            ContentType.Application.Xml.match(contentType) ->
+              throw IllegalStateException("XML content type not supported. XML serialization requires manual implementation.")
             ContentType.Application.Json.match(contentType) -> {
               val json =
                 mediaType.schema?.resolve()?.let { json ->
