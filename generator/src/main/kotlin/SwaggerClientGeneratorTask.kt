@@ -290,21 +290,29 @@ class SwaggerClientGenerator {
         }
     }
     
+    private fun extractNameFromContext(context: NamingContext): String {
+        return when (context) {
+            is NamingContext.Named -> toPascalCase(context.name)
+            is NamingContext.Nested -> {
+                // Combine inner and outer names for nested contexts
+                val innerName = extractNameFromContext(context.inner)
+                val outerName = extractNameFromContext(context.outer)
+                "${outerName}${innerName}"
+            }
+            is NamingContext.RouteParam -> toPascalCase(context.operationId + context.postfix)
+            is NamingContext.RouteBody -> toPascalCase(context.name + context.postfix)
+        }
+    }
+
     private fun extractModelName(model: Model): String? {
         return when (model) {
             is Model.Object -> {
                 // Extract name from NamingContext and convert to PascalCase
-                when (val context = model.context) {
-                    is NamingContext.Named -> toPascalCase(context.name)
-                    else -> "UnknownObject"
-                }
+                extractNameFromContext(model.context)
             }
             is Model.Enum.Closed -> {
                 // Handle enum types - extract name from context
-                when (val context = model.context) {
-                    is NamingContext.Named -> toPascalCase(context.name)
-                    else -> "UnknownEnum"
-                }
+                extractNameFromContext(model.context)
             }
             is Model.Collection.List -> {
                 val innerName = extractModelName(model.inner)
@@ -325,8 +333,30 @@ class SwaggerClientGenerator {
     
     private fun convertOpenApiToModels(openApi: OpenAPI): List<DataModel> {
         val models = openApi.models()
-        
-        return models.mapNotNull { model ->
+
+        // Recursively collect all models including nested ones
+        fun collectAllModels(modelSet: Set<Model>): List<Model> {
+            val result = mutableListOf<Model>()
+            val visited = mutableSetOf<Model>()
+
+            fun collect(model: Model) {
+                if (model in visited) return
+                visited.add(model)
+                result.add(model)
+
+                // Collect inline models from Object types
+                if (model is Model.Object) {
+                    model.inline.forEach { inlineModel -> collect(inlineModel) }
+                }
+            }
+
+            modelSet.forEach { collect(it) }
+            return result
+        }
+
+        val allModels = collectAllModels(models)
+
+        return allModels.mapNotNull { model ->
             when (model) {
                 is Model.Object -> {
                     val properties = model.properties.map { property ->
@@ -337,12 +367,9 @@ class SwaggerClientGenerator {
                             description = property.description
                         )
                     }
-                    
-                    val modelName = when (val context = model.context) {
-                        is NamingContext.Named -> toPascalCase(context.name)
-                        else -> "UnknownModel"
-                    }
-                    
+
+                    val modelName = extractNameFromContext(model.context)
+
                     DataModel(
                         name = modelName,
                         properties = properties,
@@ -350,12 +377,8 @@ class SwaggerClientGenerator {
                     )
                 }
                 is Model.Enum.Closed -> {
-                    // Handle enum types
-                    val modelName = when (val context = model.context) {
-                        is NamingContext.Named -> toPascalCase(context.name)
-                        else -> "UnknownEnum"
-                    }
-                    
+                    val modelName = extractNameFromContext(model.context)
+
                     // Create a special enum model with enum values as a property
                     DataModel(
                         name = modelName,
