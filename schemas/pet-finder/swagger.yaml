@@ -1,0 +1,807 @@
+openapi: 3.0.3
+info:
+  title: The HTTP APIs for the pet service.
+  description: "The pet service is owned by the locations OG and connections team, and is part of the pet finding network initiative.  The service provides the logic for marking a pet profile as lost."
+  contact:
+    name: Locations OG
+    url: https://life360.slack.com/archives/C08A94CRKS5
+  license:
+    name: "Copyright (c) 2025 Life360, Inc. - All Rights Reserved"
+  version: 1.0.0
+externalDocs:
+  description: PROJECT_OR_SERVICE_DOCUMENT
+  url: https://LINK_TO_PROJECT_OR_SERVICE_DOCUMENT
+servers:
+- url: https://pet.dev.life360.com
+  description: dev environment -- called by mobile and test
+tags:
+- name: publicEndpoint
+  description: endpoints that are accessible outside of cloud
+- name: internalEndpoint
+  description: endpoints that are only accessible within cloud
+- name: api-v1.0.0
+  description: mark a pet as lost
+paths:
+  /v1/pets/mock/circles/{circleid}/lpas:
+    post:
+      summary: mock create API
+      parameters:
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "200":
+          description: the lost pet alert
+  /v1/pets/circles/{circleid}/lpas:
+    post:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Create a lost pet alert.
+      description: "Create a lost pet alert (LPA) and return the LPA entity. The alert is not yet active. Call /activate to activate the alert. If a non-expired, in-progress alert already exists for the profileId, then this API will just return that alert. This means the details passed in with the alert were ignored, and the existing alert was just returned."
+      operationId: createLpa
+      parameters:
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LostPetAlertCreateRequest"
+        required: true
+      responses:
+        "200":
+          description: The newly created lost pet alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200"
+        "400":
+          $ref: "#/components/responses/400InvalidTypeCheck"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/pets/mock/circles/{circleid}/lpas/{lpaId}:
+    get:
+      summary: Mock get API
+      parameters:
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: lpaId
+        in: path
+        description: The id of the lost pet alert
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "200":
+          description: The lost pet alert
+    delete:
+      summary: Mock cancel API
+      parameters:
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: lpaId
+        in: path
+        description: The id of the lost pet alert
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "204":
+          description: The lost pet alert was canceled
+  /v1/pets/circles/{circleid}/lpas/{lpaId}:
+    get:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Returns the lost pet alert entity with the given id
+      description: "Returns the lost pet alert with the given id, and its given state."
+      operationId: getLpa
+      parameters:
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: lpaId
+        in: path
+        description: The id of the lost pet alert
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "200":
+          description: The lost pet alert
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+    delete:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Cancels the lost pet alert
+      description: Cancels the lost pet alert.
+      operationId: cancelLpa
+      parameters:
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: lpaId
+        in: path
+        description: The id of the lost pet alert
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "204":
+          description: The lost pet alert was canceled or does not exist
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v1/pets/mock/circles/{circleid}/lpas/{lpaId}/state/activate:
+    put:
+      summary: Mock activate API
+      parameters:
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: lpaId
+        in: path
+        description: The id of the lost pet alert
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "200":
+          description: The lost pet alert entity
+  /v1/pets/circles/{circleid}/lpas/{lpaId}/state/activate:
+    put:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Attempts to activate a previously created alert.
+      description: "The create request only created the lost pet alert, it did not activate the alert. This call will activate the alert  as long as the geospatial search has completed. The status of the alert is returned in the new status attribute. When status is PENDING, the client is expected to sleep for a bit, and then re-call the activate request."
+      operationId: activateLpa
+      parameters:
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: circleid
+        in: path
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: lpaId
+        in: path
+        description: The id of the lost pet alert
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      responses:
+        "200":
+          description: The lost pet alert entity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          $ref: "#/components/responses/403Unauthorized"
+        "404":
+          description: unknown alert
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+components:
+  schemas:
+    LostPetAlertCreateRequest:
+      required:
+      - expiry
+      - lastLocation
+      - profileId
+      type: object
+      properties:
+        profileId:
+          $ref: "#/components/schemas/LostPetAlertProfileId"
+        lastLocation:
+          $ref: "#/components/schemas/LostPetLastKnownLocation"
+        expiry:
+          $ref: "#/components/schemas/LostPetAlertExpiry"
+      description: The input to creating a new lost pet alert.
+    LostPetAlertCreateResponse:
+      required:
+      - creatorUserId
+      - expiry
+      - id
+      - lastLocation
+      - profileId
+      - status
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/LostPetAlertId"
+        profileId:
+          $ref: "#/components/schemas/LostPetAlertProfileId"
+        creatorUserId:
+          $ref: "#/components/schemas/LostPetAlertCreator"
+        lastLocation:
+          $ref: "#/components/schemas/LostPetLastKnownLocation"
+        expiry:
+          $ref: "#/components/schemas/LostPetAlertExpiry"
+        status:
+          $ref: "#/components/schemas/LostPetAlertStatus"
+      description: The lost pet alert entity returned from the create request
+    LostPetAlertActivateResponse:
+      required:
+      - creatorUserId
+      - expiry
+      - id
+      - lastLocation
+      - metrics
+      - profileId
+      - status
+      type: object
+      properties:
+        id:
+          $ref: "#/components/schemas/LostPetAlertId"
+        profileId:
+          $ref: "#/components/schemas/LostPetAlertProfileId"
+        creatorUserId:
+          $ref: "#/components/schemas/LostPetAlertCreator"
+        lastLocation:
+          $ref: "#/components/schemas/LostPetLastKnownLocation"
+        expiry:
+          $ref: "#/components/schemas/LostPetAlertExpiry"
+        status:
+          $ref: "#/components/schemas/LostPetAlertStatus"
+        metrics:
+          $ref: "#/components/schemas/LostPetAlertActivateResponse_metrics"
+      description: The lost pet alert entity returned from the activate request
+    ErrorResponse:
+      required:
+      - error
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorResponse_error"
+      description: "Common error response format ([com.life360.common.restutil.dto.ErrorDto](https://github.com/life360/common-restutil/blob/develop/src/main/java/com/life360/common/restutil/dto/ErrorDto.java))"
+      example:
+        error:
+          code: "404"
+          message: Thank you Mario! But our princess is in another castle!
+          errors:
+          - reason: Bowser is extremely annoying
+          - reason: Evil forces have attacked
+    LostPetAlertProfileId:
+      allOf:
+      - $ref: "#/components/schemas/ProfileId"
+      - description: The id of the pet profile that was lost.
+    ProfileId:
+      maxLength: 36
+      minLength: 36
+      type: string
+      description: The Life360 profileId
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    LostPetLastKnownLocation:
+      required:
+      - latitude
+      - longitude
+      type: object
+      properties:
+        latitude:
+          type: number
+          description: A measure of how far north or south a location is from the Earth's equator.
+          example: 37.764265
+        longitude:
+          type: number
+          description: "A measure of how far east or west a location is on Earth, measured in degrees from the Prime Meridian (0° longitude)."
+          example: -122.475393
+      description: The last known location of the pet. The value is manually entered by the creator or editor of the alert.
+    LostPetAlertExpiry:
+      allOf:
+      - $ref: "#/components/schemas/Life360TimeIso8601"
+      - description: The time the alert will expire. An expired lost pet alert will no longer display on a neighbor's map for near by lost pets. String of date/time in ISO-8601 UTC format.
+    Life360TimeIso8601:
+      type: string
+      description: String of date/time in ISO-8601 UTC format. The timezone must be 'Z' and milleseconds must have three digits.
+      format: date-time
+      example: 2022-03-01T04:00:01Z
+    LostPetAlertId:
+      maxLength: 36
+      minLength: 36
+      type: string
+      description: The id of the lost pet alert.
+      format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    LostPetAlertCreator:
+      allOf:
+      - $ref: "#/components/schemas/Life360UserId"
+      - description: The Life360 user that marked the pet as lost.
+    Life360UserId:
+      maxLength: 36
+      minLength: 1
+      type: string
+      description: A identifier for the user unique to Life360 cloud.
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    LostPetAlertStatus:
+      type: string
+      description: The status of the lost pet alert.
+      example: PENDING
+      enum:
+      - PENDING
+      - CANCELED
+      - EXPIRED
+      - ACTIVE
+    inline_response_200:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/LostPetAlertCreateResponse"
+    inline_response_200_1:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/LostPetAlertActivateResponse"
+    LostPetAlertActivateResponse_metrics:
+      required:
+      - alerted
+      - viewed
+      type: object
+      properties:
+        alerted:
+          minimum: 0
+          type: number
+          description: The number of users identified to be alerted regarding lost pet alerts
+        viewed:
+          minimum: 0
+          type: number
+          description: The number of users that clicked on the lost pet alert
+    ErrorResponse_error_errors:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          minLength: 1
+          type: string
+          description: One of additional error messages
+      description: Additional error message(s)
+    ErrorResponse_error:
+      required:
+      - code
+      - message
+      type: object
+      properties:
+        code:
+          type: string
+          description: "Error code, which uniquely designates an error in the scope of the operation"
+        message:
+          minLength: 1
+          type: string
+          description: Any additional information describing an error occurred
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorResponse_error_errors"
+  responses:
+    "400InvalidTypeCheck":
+      description: "Missing or invalid request content, including the profileId is not for a pet profile"
+    "400InvalidRequest":
+      description: Missing or invalid request content
+    "403Unauthorized":
+      description: "User is not authorized for endpoint, unknown circle, or profile is not in circle"
+    "401Unauthorized":
+      description: User is not authorized for this endpoint. The Authentication header is missing or invalid.
+    "429TooManyRequests":
+      description: "Something has gone wrong, we need to disable the service and tell the clients to not submit any more requests. This response is also returned when an API is hit too frequently."
+      headers:
+        Retry-After:
+          description: a number of seconds to wait until you retry the request.
+          schema:
+            type: number
+    "500ServerError":
+      description: Unrecoverable server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            UnknownServerError:
+              value:
+                error:
+                  code: "500"
+                  message: Internal Server Error
+                  errors:
+                  - reason: Unexpected server error servicing request.
+    "502DownstreamError":
+      description: There was an error with a downstream service or database.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            BadGatewayError:
+              value:
+                error:
+                  code: "502"
+                  message: Bad Gateway
+                  errors:
+                  - reason: Error occurred servicing request.
+    "503ServiceUnavailable":
+      description: The server is not ready to handle the request.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+          examples:
+            ServiceUnavailableError:
+              value:
+                error:
+                  code: "503"
+                  message: Service Unavailable
+                  errors:
+                  - reason: The service is down.
+  parameters:
+    CircleIdPathParam:
+      name: circleid
+      in: path
+      description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this parameter to authorize the request.
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+        format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    appenvHeader:
+      name: X-App-Environment
+      in: header
+      description: The device's environment. This header is never set for production.
+      required: false
+      schema:
+        type: string
+        enum:
+        - qa
+        - alpha
+        - beta
+    deviceIdHeader:
+      name: X-Device-Id
+      in: header
+      description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+      required: true
+      schema:
+        maxLength: 128
+        minLength: 3
+        type: string
+        example: uuid-string
+    userAgentHeader:
+      name: User-Agent
+      in: header
+      description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+      required: false
+      schema:
+        maxLength: 256
+        minLength: 3
+        type: string
+        example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+    life360AuthorizationHeader:
+      name: Authorization
+      in: header
+      description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+      required: true
+      schema:
+        type: string
+      example: Bearer <token-value>
+    CircleIdHeader:
+      name: circleid
+      in: header
+      description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+        format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    LostPetAlertIdParam:
+      name: lpaId
+      in: path
+      description: The id of the lost pet alert
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+      example: 198ef0d9-744b-447b-b90f-c6a760032911

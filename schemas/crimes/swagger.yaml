@@ -1,0 +1,2232 @@
+openapi: 3.0.3
+info:
+  title: The HTTP APIs for the crimes service.
+  description: "The crimes service is owned by the Growth OG, and is part of the Crime Reports experience. The service provides endpoints to fetch crime incidents, sex offenders, and 911 calls data from vendor Crimeometer."
+  contact:
+    name: GT-Subs team
+    url: https://life360.atlassian.net/wiki/spaces/DGN/overview
+  license:
+    name: "Copyright (c) 2025 Life360, Inc. - All Rights Reserved"
+  version: 1.0.0
+externalDocs:
+  description: Tech Spec
+  url: https://life360.atlassian.net/wiki/spaces/DGN/pages/3969614263/Crime+Reports+Overhaul+Tech+Spec
+servers:
+- url: https://virtserver.swaggerhub.com/Life360/Crimes/1.0.0
+  description: SwaggerHub API Auto Mocking
+- url: https://api-cdn.dev.life360.com
+  description: dev environment -- called by mobile and test
+- url: https://api-cloudfront.stg.life360.com
+  description: staging environment
+- url: https://api-cloudfront.life360.com
+  description: production environment
+tags:
+- name: publicEndpoint
+  description: endpoints that are accessible outside of cloud
+- name: internalEndpoint
+  description: endpoints that are only accessible within cloud
+- name: api-v1.0.0
+  description: phase 1 of the API - includes S2 cell-based endpoints
+paths:
+  /v6/crimes/cells/contents:
+    post:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Get annotation IDs for S2 cells
+      description: |-
+        Fetches a lightweight list of annotation IDs for a given set of S2 cells. Returns a map of S2 cell tokens to annotation IDs with TTL for caching.
+        Supports S2 cell levels: 4, 8, 12, 16 only. Maximum 100 cells per request. All annotation IDs are visible regardless of subscription tier (including emergencies).
+      operationId: getCellContents
+      parameters:
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.post.cellcontents.v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CellContentsRequest"
+        required: true
+      responses:
+        "200":
+          description: Successfully retrieved annotation IDs for the requested cells
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200"
+              example:
+                data:
+                  cellContents:
+                    "808f80b4":
+                      ids:
+                      - emergency_-OfH6fbXDNjD4zXOVBa7
+                      - emergency_-OfHjOM836-a4ibAgCY-
+                      - emergency_-OfI5HCuaaTNaVYO9-k9
+                      - crime_abc123xyz
+                      - crime_def456uvw
+                      - offender_ghi789rst
+                      ttlSeconds: 900
+                    "808f7c4c":
+                      ids:
+                      - emergency_-OfY3blhTKpfgO0ihHqQ
+                      - emergency_-Of1MZphvzLiN1dZYtHw
+                      - emergency_-Of7FIsaBX-noCm5YaoX
+                      - crime_jkl012mno
+                      - crime_pqr345stu
+                      - offender_vwx678yza
+                      ttlSeconds: 900
+                    "808f8584":
+                      ids:
+                      - emergency_-Of8C7DLJ2VWsyWPM0qj
+                      - emergency_-OfAVMZawy0fnqWHRxHJ
+                      - crime_bcd901efg
+                      ttlSeconds: 900
+        "400":
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidCellToken:
+                  value:
+                    error:
+                      code: INVALID_CELL_TOKEN
+                      message: Invalid S2 cell tokens provided
+                      details:
+                        invalidTokens:
+                        - 89c259x
+                        - invalid_token
+                invalidCellLevel:
+                  value:
+                    error:
+                      code: INVALID_CELL_LEVEL
+                      message: S2 level 10 is not supported
+                      details:
+                        requestedLevel: 10
+                        supportedLevels:
+                        - 4
+                        - 8
+                        - 12
+                        - 16
+                requestTooLarge:
+                  value:
+                    error:
+                      code: REQUEST_TOO_LARGE
+                      message: Request exceeds maximum cell count
+                      details:
+                        requestedCount: 150
+                        maximumAllowed: 100
+                invalidAnnotationType:
+                  value:
+                    error:
+                      code: INVALID_ANNOTATION_TYPE
+                      message: Unknown annotation type in request
+                      details:
+                        invalidTypes:
+                        - unknown_type
+                        validTypes:
+                        - emergency
+                        - crime
+                        - offenders
+                invalidRequestBody:
+                  value:
+                    error:
+                      code: INVALID_REQUEST_BODY
+                      message: JSON parsing failed or required fields missing
+                      details:
+                        missingFields:
+                        - region
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v6/crimes/annotations/batch-get:
+    post:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Fetch full annotation objects by IDs
+      description: |-
+        Fetches the full data for a specific list of annotation IDs. Returns complete annotation objects grouped by type (emergency, crime, offenders).
+        **Data Sources:** - Emergency calls are fetched from Redis/Valkey - Crime incidents are fetched from DynamoDB - Sex offenders are fetched from DynamoDB
+        **Performance:** Queries are executed in parallel for optimal performance using CompletableFuture.
+        **Response Format:** Annotations are grouped by type in the response. The annotation_type field is no longer included in individual annotation objects since the grouping makes it redundant.
+        Emergency call annotations require GOLD or PLATINUM subscription tier. Returns 403 Forbidden if user attempts to fetch emergency annotations without proper entitlement.
+        If some annotation IDs are not found, returns partial success (200 OK) with a not_found array.
+      operationId: batchGetAnnotations
+      parameters:
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.post.annotations.batch.v1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BatchGetAnnotationsRequest"
+        required: true
+      responses:
+        "200":
+          description: Successfully retrieved annotation objects grouped by type (may include not_found array for partial success)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_1"
+              examples:
+                allThreeTypes:
+                  summary: Response with all three annotation types
+                  value:
+                    data:
+                      emergency:
+                      - annotation_id: emergency_-Og3Y0xQAlRlNsY9y55Q
+                        call_city_key: SFO
+                        call_code: -Og3Y0xQAlRlNsY9y55Q
+                        call_datetime: 2025-12-09T19:17:30.000Z
+                        call_description: Officer Involved in Car Crash With Injuries
+                        call_type: Traffic Related
+                        call_latitude: 37.775516510009766
+                        call_longitude: -122.40631103515625
+                        call_address: "7th St & Harrison St, San Francisco, California, 94103"
+                      - annotation_id: emergency_-Og3fxF_IxuZLlmj4itA
+                        call_city_key: SFO
+                        call_code: -Og3fxF_IxuZLlmj4itA
+                        call_datetime: 2025-12-09T19:56:30.000Z
+                        call_description: Car Burglarized at Costco
+                        call_type: Break In
+                        call_latitude: 37.771053314208984
+                        call_longitude: -122.41067504882812
+                        call_address: "450 10th St, San Francisco, California, 94103"
+                      crime:
+                      - annotation_id: crime_abc123xyz
+                        city_key: sf
+                        incident_code: "12345"
+                        incident_date: 2025-01-14T15:22:00Z
+                        incident_offense: THEFT
+                        incident_offense_code: "487"
+                        incident_offense_description: Grand Theft
+                        incident_offense_detail_description: Theft of property over $950
+                        incident_offense_crime_against: Property
+                        incident_offense_action: Reported
+                        incident_source_original_type: Police Report
+                        incident_source_name: SFPD
+                        incident_latitude: 37.7849
+                        incident_longitude: -122.4094
+                        incident_address: 456 Mission St
+                      offenders:
+                      - annotation_id: offender_def456uvw
+                        sex_offender_name: "DOE, JOHN"
+                        sex_offender_lat: 37.7649
+                        sex_offender_lon: -122.4294
+                        sex_offender_state: CA
+                        sex_offender_location: San Francisco
+                        sex_offender_zipcode: "94102"
+                        sex_offender_first_name: JOHN
+                        sex_offender_middle_name: M
+                        sex_offender_last_name: DOE
+                        sex_offender_birthdate: 1980-05-15
+                        sex_offender_age: 44
+                        sex_offender_address_line1: 789 Howard St
+                        sex_offender_address_line2: Apt 4B
+                        sex_offender_sex: M
+                        sex_offender_race: White
+                        sex_offender_height: 5'10"
+                        sex_offender_weight: "180"
+                        sex_offender_hair: Brown
+                        sex_offender_eyes: Blue
+                        sex_offender_marks: Tattoo on left arm
+                        sex_offender_aliases: "Johnny Doe, J. Doe"
+                        sex_offender_charges: "PC 288(a), PC 261.5"
+                        sex_offender_changes: Address updated
+                        sex_offender_is_predator: "false"
+                        sex_offender_is_absconder: "false"
+                        sex_offender_image_url: https://example.com/images/offender123.jpg
+                        sex_offender_last_updated: 2025-01-10T08:00:00Z
+                        sex_offender_created: 2020-03-15T12:00:00Z
+                        sex_offender_last_synced: 2025-01-15T06:00:00Z
+                        sex_offender_is_synced: true
+                partialSuccess:
+                  summary: Partial success with some IDs not found
+                  value:
+                    data:
+                      emergency:
+                      - annotation_id: emergency_-OfH6fbXDNjD4zXOVBa7
+                        call_city_key: sf
+                        call_code: "459"
+                        call_datetime: 2025-01-15T10:30:00Z
+                        call_description: BURGLARY
+                        call_type: Priority 2
+                        call_latitude: 37.7749
+                        call_longitude: -122.4194
+                        call_address: 123 Market St
+                      not_found:
+                      - crime_nonexistent123
+                      - offender_notfound456
+                emergencyOnly:
+                  summary: Response with only emergency calls
+                  value:
+                    data:
+                      emergency:
+                      - annotation_id: emergency_-Og3Y0xQAlRlNsY9y55Q
+                        call_city_key: SFO
+                        call_code: -Og3Y0xQAlRlNsY9y55Q
+                        call_datetime: 2025-12-09T19:17:30.000Z
+                        call_description: Officer Involved in Car Crash With Injuries
+                        call_type: Traffic Related
+                        call_latitude: 37.775516510009766
+                        call_longitude: -122.40631103515625
+                        call_address: "7th St & Harrison St, San Francisco, California, 94103"
+                      - annotation_id: emergency_-Og3fxF_IxuZLlmj4itA
+                        call_city_key: SFO
+                        call_code: -Og3fxF_IxuZLlmj4itA
+                        call_datetime: 2025-12-09T19:56:30.000Z
+                        call_description: Car Burglarized at Costco
+                        call_type: Break In
+                        call_latitude: 37.771053314208984
+                        call_longitude: -122.41067504882812
+                        call_address: "450 10th St, San Francisco, California, 94103"
+        "400":
+          description: Invalid request parameters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                invalidRequestBody:
+                  value:
+                    error:
+                      code: INVALID_REQUEST_BODY
+                      message: JSON parsing failed or required fields missing
+                      details:
+                        missingFields:
+                        - ids
+                requestTooLarge:
+                  value:
+                    error:
+                      code: REQUEST_TOO_LARGE
+                      message: Request exceeds maximum annotation count
+                      details:
+                        requestedCount: 250
+                        maximumAllowed: 200
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "403":
+          description: Not entitled to access emergency call annotations (requires GOLD/PLATINUM subscription)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                error:
+                  code: NOT_ENTITLED_TO_CRIMEOMETER
+                  message: Emergency call annotations require a premium subscription
+                  details:
+                    requiredTier: GOLD
+                    emergencyAnnotationIds:
+                    - emergency_x7y8z9
+                    - emergency_abc123
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v6/crimes/incidents:
+    get:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Get crime incidents within a geographic area and time range
+      description: "Returns a list of crime incidents filtered by location (lat, long) and radius within a specified time range"
+      operationId: getCrimeIncidents
+      parameters:
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: latitude
+        in: query
+        description: Latitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/latitude"
+      - name: longitude
+        in: query
+        description: Longitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/longitude"
+      - name: radius
+        in: query
+        description: Radius around the center point in miles
+        required: true
+        schema:
+          $ref: "#/components/schemas/radius"
+      - name: startDateTime
+        in: query
+        description: Start datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: endDateTime
+        in: query
+        description: End datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: page
+        in: query
+        description: Page number for pagination (default is 1)
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.get.incidents.v1
+      responses:
+        "200":
+          description: Returns a list of crime incidents in the specified area
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v6/crimes/offenders:
+    get:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Get registered sex offenders within a geographic area
+      description: "Returns a list of registered sex offenders filtered by location (lat, long) and radius"
+      operationId: getSexOffenders
+      parameters:
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: latitude
+        in: query
+        description: Latitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/latitude"
+      - name: longitude
+        in: query
+        description: Longitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/longitude"
+      - name: radius
+        in: query
+        description: Radius around the center point in miles
+        required: true
+        schema:
+          $ref: "#/components/schemas/radius"
+      - name: page
+        in: query
+        description: Page number for pagination (default is 1)
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.get.offenders.v1
+      responses:
+        "200":
+          description: Returns a list of sex offenders in the specified area
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_3"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /v6/crimes/calls911Data:
+    get:
+      tags:
+      - publicEndpoint
+      - api-v1.0.0
+      summary: Get filtered high-severity 911 calls within a geographic area and time range
+      description: |-
+        Returns filtered 911 calls for service by location and time range. Only includes high-severity public safety calls (Gun Related, Fire, Assault/Fight, Weapon, Robbery/Theft, Break In, Wildfire, Pursuit/Search, Barricade, Rescue). Excludes calls containing sensitive keywords (domestic violence, child abuse, sexual assault, rape, sex offense). Rationale: Focus on neighborhood safety concerns, not personal/private matters ("keeping tabs on your neighborhood, not your neighbor").
+        **NOTE:** The Crimeometer vendor API has swapped field names. Our service corrects this: call_type contains the priority/category (e.g., "Priority 2", "Break In"), and call_description contains the descriptive text (e.g., "BURGLARY", "Car Burglarized at Costco").
+      operationId: get911Calls
+      parameters:
+      - name: circleid
+        in: header
+        description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+        required: true
+        schema:
+          maxLength: 36
+          minLength: 36
+          type: string
+          format: uuid
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: X-App-Environment
+        in: header
+        description: The device's environment. This header is never set for production.
+        required: false
+        schema:
+          type: string
+          enum:
+          - qa
+          - alpha
+          - beta
+      - name: X-Device-Id
+        in: header
+        description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+        required: true
+        schema:
+          maxLength: 128
+          minLength: 3
+          type: string
+          example: uuid-string
+      - name: User-Agent
+        in: header
+        description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+        required: false
+        schema:
+          maxLength: 256
+          minLength: 3
+          type: string
+          example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+      - name: Authorization
+        in: header
+        description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+        required: true
+        schema:
+          type: string
+        example: Bearer <token-value>
+      - name: latitude
+        in: query
+        description: Latitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/latitude"
+      - name: longitude
+        in: query
+        description: Longitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/longitude"
+      - name: radius
+        in: query
+        description: Radius around the center point in miles
+        required: true
+        schema:
+          $ref: "#/components/schemas/radius"
+      - name: startDateTime
+        in: query
+        description: Start datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: endDateTime
+        in: query
+        description: End datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: page
+        in: query
+        description: Page number for pagination (default is 1)
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.get.calls911.v1
+      responses:
+        "200":
+          description: Returns a filtered list of high-severity 911 calls in the specified area
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_4"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "401":
+          $ref: "#/components/responses/401Unauthorized"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /internal/v1/crimes/incidents:
+    get:
+      tags:
+      - internalEndpoint
+      - api-v1.0.0
+      summary: Internal endpoint to get crime incidents
+      description: Internal endpoint for fetching crime incidents within a geographic area and time range
+      operationId: getCrimeIncidentsInternal
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: latitude
+        in: header
+        description: Latitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/latitude"
+      - name: longitude
+        in: header
+        description: Longitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/longitude"
+      - name: radius
+        in: header
+        description: Radius in miles
+        required: true
+        schema:
+          $ref: "#/components/schemas/radius"
+      - name: startDateTime
+        in: header
+        description: Start datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: endDateTime
+        in: header
+        description: End datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: page
+        in: header
+        description: Page number for pagination (default is 1)
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.get.incidents.v1
+      responses:
+        "200":
+          description: Returns a list of crime incidents
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_2"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /internal/v1/crimes/offenders:
+    get:
+      tags:
+      - internalEndpoint
+      - api-v1.0.0
+      summary: Internal endpoint to get sex offenders
+      description: Internal endpoint for fetching sex offenders within a geographic area
+      operationId: getSexOffendersInternal
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: latitude
+        in: header
+        description: Latitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/latitude"
+      - name: longitude
+        in: header
+        description: Longitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/longitude"
+      - name: radius
+        in: header
+        description: Radius in miles
+        required: true
+        schema:
+          $ref: "#/components/schemas/radius"
+      - name: page
+        in: header
+        description: Page number for pagination (default is 1)
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.get.offenders.v1
+      responses:
+        "200":
+          description: Returns a list of sex offenders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_3"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+  /internal/v1/crimes/calls911Data:
+    get:
+      tags:
+      - internalEndpoint
+      - api-v1.0.0
+      summary: Internal endpoint to get filtered 911 calls
+      description: |-
+        Internal endpoint for fetching filtered high-severity 911 calls data.
+        **NOTE:** The Crimeometer vendor API has swapped field names. Our service corrects this: call_type contains the priority/category (e.g., "Priority 2", "Break In"), and call_description contains the descriptive text (e.g., "BURGLARY", "Car Burglarized at Costco").
+      operationId: get911CallsInternal
+      parameters:
+      - name: ce-specversion
+        in: header
+        description: CloudEvent specversion header. The literal value 1.0
+        required: true
+        schema:
+          type: string
+          enum:
+          - "1.0"
+      - name: ce-id
+        in: header
+        description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+        required: true
+        schema:
+          type: string
+        example: 198ef0d9-744b-447b-b90f-c6a760032911
+      - name: ce-time
+        in: header
+        description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+        required: true
+        schema:
+          type: string
+        example: 2022-03-01T04:00:01.000Z
+      - name: ce-source
+        in: header
+        description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+        required: true
+        schema:
+          type: string
+        example: /os/version/model/device-id
+      - name: latitude
+        in: header
+        description: Latitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/latitude"
+      - name: longitude
+        in: header
+        description: Longitude of the center point
+        required: true
+        schema:
+          $ref: "#/components/schemas/longitude"
+      - name: radius
+        in: header
+        description: Radius in miles
+        required: true
+        schema:
+          $ref: "#/components/schemas/radius"
+      - name: startDateTime
+        in: header
+        description: Start datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: endDateTime
+        in: header
+        description: End datetime in ISO 8601 format
+        required: true
+        schema:
+          $ref: "#/components/schemas/dateTime"
+      - name: page
+        in: header
+        description: Page number for pagination (default is 1)
+        required: false
+        schema:
+          type: integer
+          default: 1
+      - name: ce-type
+        in: header
+        description: CloudEvent type header. The type of the request
+        required: true
+        schema:
+          type: string
+          enum:
+          - com.life360.crimes.get.calls911.v1
+      responses:
+        "200":
+          description: Returns filtered list of 911 calls
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/inline_response_200_4"
+        "400":
+          $ref: "#/components/responses/400InvalidParam"
+        "429":
+          $ref: "#/components/responses/429TooManyRequests"
+        "500":
+          $ref: "#/components/responses/500ServerError"
+        "502":
+          $ref: "#/components/responses/502DownstreamError"
+        "503":
+          $ref: "#/components/responses/503ServiceUnavailable"
+components:
+  schemas:
+    CellContentsRequest:
+      required:
+      - region
+      type: object
+      properties:
+        region:
+          maxItems: 100
+          minItems: 1
+          type: array
+          description: "S2 cell tokens for the viewport at the desired level (levels 4, 8, 12, or 16 only)"
+          example:
+          - 89c259c
+          - 89c259f
+          - 89c25a1
+          items:
+            pattern: "^[0-9a-f]+$"
+            type: string
+        types:
+          minItems: 1
+          type: array
+          description: "Annotation types to include in the response. Valid values: \"emergency\", \"crime\", \"offenders\". These match the response keys from the batch-get annotations endpoint for consistency. If null or empty, all types are included."
+          example:
+          - emergency
+          - crime
+          items:
+            type: string
+            enum:
+            - emergency
+            - crime
+            - offenders
+    CellContentsResponse:
+      required:
+      - cellContents
+      type: object
+      properties:
+        cellContents:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/CellContent"
+          description: A map of S2 cell tokens to objects containing annotation IDs and a TTL
+      example:
+        cellContents:
+          "808f80b4":
+            ids:
+            - emergency_-OfH6fbXDNjD4zXOVBa7
+            - emergency_-OfHjOM836-a4ibAgCY-
+            - emergency_-OfI5HCuaaTNaVYO9-k9
+            - crime_abc123xyz
+            - crime_def456uvw
+            - offender_ghi789rst
+            ttlSeconds: 900
+          "808f7c4c":
+            ids:
+            - emergency_-OfY3blhTKpfgO0ihHqQ
+            - emergency_-Of1MZphvzLiN1dZYtHw
+            - emergency_-Of7FIsaBX-noCm5YaoX
+            - crime_jkl012mno
+            - crime_pqr345stu
+            - offender_vwx678yza
+            ttlSeconds: 900
+          "808f8584":
+            ids:
+            - emergency_-Of8C7DLJ2VWsyWPM0qj
+            - emergency_-OfAVMZawy0fnqWHRxHJ
+            - crime_bcd901efg
+            ttlSeconds: 900
+    CellContent:
+      required:
+      - ids
+      - ttlSeconds
+      type: object
+      properties:
+        ids:
+          type: array
+          description: The list of annotation IDs for this cell and the requested types
+          example:
+          - crime_a1b2c3d4
+          - emergency_x7y8z9
+          items:
+            type: string
+        ttlSeconds:
+          minimum: 0
+          type: integer
+          description: TTL in seconds. The client should cache this cell's contents for this duration
+          example: 300
+    BatchGetAnnotationsRequest:
+      required:
+      - ids
+      type: object
+      properties:
+        ids:
+          maxItems: 200
+          minItems: 1
+          type: array
+          description: "A list of annotation IDs to fetch (prefixes emergency_, crime_, offender_)"
+          example:
+          - emergency_-OfH6fbXDNjD4zXOVBa7
+          - crime_abc123xyz
+          - offender_def456uvw
+          items:
+            type: string
+    BatchGetAnnotationsResponse:
+      type: object
+      properties:
+        emergency:
+          type: array
+          description: Array of emergency 911 call annotations. Only included if there are emergency annotations.
+          items:
+            $ref: "#/components/schemas/EmergencyAnnotation"
+        crime:
+          type: array
+          description: Array of crime incident annotations. Only included if there are crime annotations.
+          items:
+            $ref: "#/components/schemas/CrimeAnnotation"
+        offenders:
+          type: array
+          description: Array of sex offender annotations. Only included if there are offender annotations.
+          items:
+            $ref: "#/components/schemas/OffenderAnnotation"
+        not_found:
+          type: array
+          description: List of annotation IDs that were not found (partial success - only included if there are missing IDs)
+          example:
+          - crime_INVALID
+          - crime_DELETED
+          items:
+            type: string
+      description: "Grouped annotation response. Annotations are organized by type (emergency, crime, offenders). Only non-empty groups are included in the response (uses @JsonInclude(JsonInclude.Include.NON_NULL))."
+    EmergencyAnnotation:
+      required:
+      - annotation_id
+      type: object
+      properties:
+        annotation_id:
+          type: string
+          description: Unique annotation identifier with emergency_ prefix
+          example: emergency_-OfH6fbXDNjD4zXOVBa7
+        call_city_key:
+          type: string
+          description: City identifier for the 911 call
+          example: SFO
+        call_code:
+          type: string
+          description: Emergency call code
+          example: "459"
+        call_datetime:
+          type: string
+          description: Date and time of the 911 call
+          format: date-time
+          example: 2025-01-15T10:30:00Z
+        call_description:
+          type: string
+          description: "Descriptive text of the emergency call (e.g., \"BURGLARY\", \"Car Burglarized at Costco\")"
+          example: Car Burglarized at Costco
+        call_type:
+          type: string
+          description: "Type/category/priority of the call (e.g., \"Priority 2\", \"Break In\", \"Fire\")"
+          example: Break In
+        call_latitude:
+          type: number
+          description: Latitude of the call location
+          format: double
+          example: 37.7749
+        call_longitude:
+          type: number
+          description: Longitude of the call location
+          format: double
+          example: -122.4194
+        call_address:
+          type: string
+          description: Address where the call originated
+          example: 123 Market St
+      description: "Emergency 911 call annotation object. Note: The Crimeometer vendor API swaps call_type and call_description field names. Our service corrects this so call_type contains the category/priority and call_description contains the descriptive text."
+    CrimeAnnotation:
+      required:
+      - annotation_id
+      type: object
+      properties:
+        annotation_id:
+          type: string
+          description: Unique annotation identifier with crime_ prefix
+          example: crime_abc123xyz
+        city_key:
+          type: string
+          description: City identifier for the crime incident
+          example: sf
+        incident_code:
+          type: string
+          description: Incident report code
+          example: "12345"
+        incident_date:
+          type: string
+          description: Date and time when the incident occurred
+          format: date-time
+          example: 2025-01-14T15:22:00Z
+        incident_offense:
+          type: string
+          description: Type of offense
+          example: THEFT
+        incident_offense_code:
+          type: string
+          description: Penal code for the offense
+          example: "487"
+        incident_offense_description:
+          type: string
+          description: Description of the offense
+          example: Grand Theft
+        incident_offense_detail_description:
+          type: string
+          description: Detailed description of the offense
+          example: Theft of property over $950
+        incident_offense_crime_against:
+          type: string
+          description: "Category of crime (e.g., Property, Person)"
+          example: Property
+        incident_offense_action:
+          type: string
+          description: Action taken on the incident
+          example: Reported
+        incident_source_original_type:
+          type: string
+          description: Original source type
+          example: Police Report
+        incident_source_name:
+          type: string
+          description: Name of the reporting source
+          example: SFPD
+        incident_latitude:
+          type: number
+          description: Latitude where the incident occurred
+          format: double
+          example: 37.7849
+        incident_longitude:
+          type: number
+          description: Longitude where the incident occurred
+          format: double
+          example: -122.4094
+        incident_address:
+          type: string
+          description: Address where the incident occurred
+          example: 456 Mission St
+      description: Crime incident annotation object
+    OffenderAnnotation:
+      required:
+      - annotation_id
+      type: object
+      properties:
+        annotation_id:
+          type: string
+          description: Unique annotation identifier with offender_ prefix
+          example: offender_def456uvw
+        sex_offender_name:
+          type: string
+          description: Full name (normalized format)
+          example: "DOE, JOHN"
+        sex_offender_lat:
+          type: number
+          description: Latitude of offender's registered address
+          format: double
+          example: 37.7649
+        sex_offender_lon:
+          type: number
+          description: Longitude of offender's registered address
+          format: double
+          example: -122.4294
+        sex_offender_state:
+          type: string
+          description: State of residence
+          example: CA
+        sex_offender_location:
+          type: string
+          description: City/location of residence
+          example: San Francisco
+        sex_offender_zipcode:
+          type: string
+          description: ZIP code of residence
+          example: "94102"
+        sex_offender_first_name:
+          type: string
+          description: First name
+          example: JOHN
+        sex_offender_middle_name:
+          type: string
+          description: Middle name
+          example: M
+        sex_offender_last_name:
+          type: string
+          description: Last name
+          example: DOE
+        sex_offender_birthdate:
+          type: string
+          description: Date of birth
+          example: 1980-05-15
+        sex_offender_age:
+          type: integer
+          description: Current age
+          example: 44
+        sex_offender_address_line1:
+          type: string
+          description: Street address line 1
+          example: 789 Howard St
+        sex_offender_address_line2:
+          type: string
+          description: Street address line 2
+          example: Apt 4B
+        sex_offender_sex:
+          type: string
+          description: Sex/gender
+          example: M
+        sex_offender_race:
+          type: string
+          description: Race
+          example: White
+        sex_offender_height:
+          type: string
+          description: Height
+          example: 5'10"
+        sex_offender_weight:
+          type: string
+          description: Weight in pounds
+          example: "180"
+        sex_offender_hair:
+          type: string
+          description: Hair color
+          example: Brown
+        sex_offender_eyes:
+          type: string
+          description: Eye color
+          example: Blue
+        sex_offender_marks:
+          type: string
+          description: "Identifying marks (scars, tattoos, etc.)"
+          example: Tattoo on left arm
+        sex_offender_aliases:
+          type: string
+          description: Known aliases (comma-separated)
+          example: "Johnny Doe, J. Doe"
+        sex_offender_charges:
+          type: string
+          description: Criminal charges (comma-separated)
+          example: "PC 288(a), PC 261.5"
+        sex_offender_changes:
+          type: string
+          description: Recent changes to registration
+          example: Address updated
+        sex_offender_is_predator:
+          type: string
+          description: Whether classified as predator
+          example: "false"
+        sex_offender_is_absconder:
+          type: string
+          description: Whether classified as absconder
+          example: "false"
+        sex_offender_image_url:
+          type: string
+          description: URL to offender's photo
+          example: https://example.com/images/offender123.jpg
+        sex_offender_last_updated:
+          type: string
+          description: Last time the record was updated
+          format: date-time
+          example: 2025-01-10T08:00:00Z
+        sex_offender_created:
+          type: string
+          description: When the record was created
+          format: date-time
+          example: 2020-03-15T12:00:00Z
+        sex_offender_last_synced:
+          type: string
+          description: Last time synced with vendor
+          format: date-time
+          example: 2025-01-15T06:00:00Z
+        sex_offender_is_synced:
+          type: boolean
+          description: Whether the record is in sync with vendor
+          example: true
+      description: Sex offender annotation object
+    ErrorResponse:
+      required:
+      - error
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorResponse_error"
+    latitude:
+      type: number
+      description: Latitude coordinate
+      example: 37.7749
+    longitude:
+      type: number
+      description: Longitude coordinate
+      example: -122.4194
+    radius:
+      minimum: 1
+      type: integer
+      description: Radius distance in miles
+      example: 5
+    dateTime:
+      allOf:
+      - $ref: "#/components/schemas/Life360TimeIso8601"
+      - description: Date and time in ISO 8601 format
+    incidentCode:
+      type: string
+      description: Unique identifier for the crime incident
+      example: 2025-00082904
+    incidentOffense:
+      type: string
+      description: Type of crime offense
+      example: Disorderly Conduct
+    cityKey:
+      type: string
+      description: City identifier key
+      example: SFO
+    address:
+      type: string
+      description: Street address
+      example: "123 Main St, San Francisco, CA 94102"
+    CrimeIncident:
+      required:
+      - incidentCode
+      - incidentDate
+      - incidentOffense
+      - latitude
+      - longitude
+      type: object
+      properties:
+        cityKey:
+          $ref: "#/components/schemas/cityKey"
+        incidentCode:
+          $ref: "#/components/schemas/incidentCode"
+        incidentDate:
+          $ref: "#/components/schemas/dateTime"
+        incidentOffense:
+          $ref: "#/components/schemas/incidentOffense"
+        incidentOffenseCode:
+          type: string
+        incidentOffenseDescription:
+          type: string
+        incidentOffenseDetailDescription:
+          type: string
+        incidentOffenseCrimeAgainst:
+          type: string
+        incidentOffenseAction:
+          type: string
+        incidentSourceOriginalType:
+          type: string
+        incidentSourceName:
+          type: string
+        incidentLatitude:
+          $ref: "#/components/schemas/latitude"
+        incidentLongitude:
+          $ref: "#/components/schemas/longitude"
+        incidentAddress:
+          $ref: "#/components/schemas/address"
+    CrimeIncidentsResponse:
+      required:
+      - incidents
+      - totalIncidents
+      - totalPages
+      type: object
+      properties:
+        totalIncidents:
+          type: integer
+          description: Total number of incidents found
+        totalPages:
+          type: integer
+          description: Total number of pages available
+        incidents:
+          type: array
+          items:
+            $ref: "#/components/schemas/CrimeIncident"
+      example:
+        totalIncidents: 2
+        totalPages: 1
+        incidents:
+        - incidentCode: 2025-00082904
+          incidentDate: 2025-01-15T14:30:00Z
+          incidentOffense: Disorderly Conduct
+          incidentLatitude: 37.7749
+          incidentLongitude: -122.4194
+          incidentAddress: "123 Main St, San Francisco, CA 94102"
+        - incidentCode: 2025-00082905
+          incidentDate: 2025-01-15T16:45:00Z
+          incidentOffense: Vehicle Theft
+          incidentLatitude: 37.775
+          incidentLongitude: -122.4195
+          incidentAddress: "456 Oak Ave, San Francisco, CA 94103"
+    SexOffender:
+      required:
+      - latitude
+      - longitude
+      - offenderName
+      type: object
+      properties:
+        offenderState:
+          type: string
+        offenderLocation:
+          type: string
+        offenderZipcode:
+          type: string
+        offenderLatitude:
+          $ref: "#/components/schemas/latitude"
+        offenderLongitude:
+          $ref: "#/components/schemas/longitude"
+        offenderName:
+          type: string
+        offenderFirstName:
+          type: string
+        offenderMiddleName:
+          type: string
+        offenderLastName:
+          type: string
+        offenderBirthdate:
+          type: string
+          format: date
+        offenderAge:
+          type: integer
+        offenderAddressLine1:
+          type: string
+        offenderAddressLine2:
+          type: string
+        offenderSex:
+          type: string
+        offenderRace:
+          type: string
+        offenderHeight:
+          type: string
+        offenderWeight:
+          type: string
+        offenderHair:
+          type: string
+        offenderEyes:
+          type: string
+        offenderMarks:
+          type: string
+        offenderAliases:
+          type: string
+        offenderCharges:
+          type: string
+        offenderIsPredator:
+          type: boolean
+        offenderIsAbsconder:
+          type: boolean
+        offenderImageUrl:
+          type: string
+          format: uri
+        offenderLastUpdated:
+          $ref: "#/components/schemas/dateTime"
+    SexOffendersResponse:
+      required:
+      - pagesCount
+      - sexOffenders
+      - sexOffendersCount
+      type: object
+      properties:
+        sexOffendersCount:
+          type: integer
+          description: Total number of sex offenders found
+        pagesCount:
+          type: integer
+          description: Total number of pages available
+        sexOffenders:
+          type: array
+          items:
+            $ref: "#/components/schemas/SexOffender"
+      example:
+        sexOffendersCount: 1
+        pagesCount: 1
+        sexOffenders:
+        - offenderName: John Doe
+          offenderLatitude: 37.7749
+          offenderLongitude: -122.4194
+          offenderState: CA
+          offenderAge: 45
+          offenderSex: Male
+          offenderRace: White
+    callType:
+      type: string
+      description: "Category/priority of the 911 call (only high-severity types returned after filtering). NOTE: The Crimeometer vendor API has swapped field names. Our service corrects this, so call_type contains the priority/category (e.g., \"Priority 2\", \"Break In\")."
+      enum:
+      - Gun Related
+      - Fire
+      - Assault / Fight
+      - Weapon
+      - Robbery / Theft
+      - Break In
+      - Wildfire
+      - Pursuit / Search
+      - Barricade
+      - Rescue
+      - Traffic Related
+      - Police Related
+      - No Description
+    CallForService:
+      required:
+      - callCode
+      - callDatetime
+      - callLatitude
+      - callLongitude
+      - callType
+      type: object
+      properties:
+        callCode:
+          type: string
+          description: Unique call identifier
+        callDatetime:
+          $ref: "#/components/schemas/dateTime"
+        callDescription:
+          type: string
+          description: "Descriptive text of the call (e.g., \"BURGLARY\", \"Car Burglarized at Costco\", \"Officer Involved in Car Crash With Injuries\")"
+        callType:
+          $ref: "#/components/schemas/callType"
+        callLatitude:
+          $ref: "#/components/schemas/latitude"
+        callLongitude:
+          $ref: "#/components/schemas/longitude"
+        callAddress:
+          $ref: "#/components/schemas/address"
+        callCityKey:
+          $ref: "#/components/schemas/cityKey"
+      description: |-
+        911 call for service. Only high-severity calls are returned, excluding sensitive personal matters. Included types: Gun Related, Fire, Assault/Fight, Weapon, Robbery/Theft, Break In, Wildfire, Pursuit/Search, Barricade, Rescue. Excluded keywords: domestic violence, child abuse, sexual assault, rape, sex offense.
+        **IMPORTANT:** The Crimeometer vendor API has swapped field names. Our service corrects this: - call_type contains the priority/category (e.g., "Priority 2", "Break In", "Fire") - call_description contains the descriptive text (e.g., "BURGLARY", "Car Burglarized at Costco")
+    Calls911Response:
+      required:
+      - callCount
+      - calls
+      - pagesCount
+      type: object
+      properties:
+        callCount:
+          type: integer
+          description: Number of filtered 911 calls returned (after applying severity and sensitivity filters)
+        pagesCount:
+          type: integer
+          description: Number of pages available
+        calls:
+          type: array
+          items:
+            $ref: "#/components/schemas/CallForService"
+      example:
+        callCount: 2
+        pagesCount: 1
+        calls:
+        - callCode: FIRE123
+          callDatetime: 2025-01-15T14:30:00Z
+          callType: Fire
+          callDescription: Structure fire reported
+          callLatitude: 37.7749
+          callLongitude: -122.4194
+          callAddress: "123 Main St, San Francisco, CA 94102"
+          callCityKey: san_francisco
+        - callCode: GUN456
+          callDatetime: 2025-01-15T15:45:00Z
+          callType: Gun Related
+          callDescription: Shots fired at intersection
+          callLatitude: 37.775
+          callLongitude: -122.4195
+          callAddress: "456 Oak Ave, San Francisco, CA 94103"
+          callCityKey: san_francisco
+    ErrorResponse_1:
+      required:
+      - error
+      type: object
+      properties:
+        error:
+          $ref: "#/components/schemas/ErrorResponse_1_error"
+      description: "Common error response format ([com.life360.common.restutil.dto.ErrorDto](https://github.com/life360/common-restutil/blob/develop/src/main/java/com/life360/common/restutil/dto/ErrorDto.java))"
+      example:
+        error:
+          code: "404"
+          message: Thank you Mario! But our princess is in another castle!
+          errors:
+          - reason: Bowser is extremely annoying
+          - reason: Evil forces have attacked
+    Life360TimeIso8601:
+      type: string
+      description: String of date/time in ISO-8601 UTC format. The timezone must be 'Z' and milleseconds must have three digits.
+      format: date-time
+      example: 2022-03-01T04:00:01Z
+    inline_response_200:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/CellContentsResponse"
+    inline_response_200_1:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/BatchGetAnnotationsResponse"
+    inline_response_200_2:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/CrimeIncidentsResponse"
+    inline_response_200_3:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/SexOffendersResponse"
+    inline_response_200_4:
+      required:
+      - data
+      type: object
+      properties:
+        data:
+          $ref: "#/components/schemas/Calls911Response"
+    ErrorResponse_error:
+      required:
+      - code
+      - message
+      type: object
+      properties:
+        code:
+          type: string
+          description: Machine-readable error code
+          example: INVALID_CELL_TOKEN
+          enum:
+          - INVALID_CELL_TOKEN
+          - INVALID_CELL_LEVEL
+          - INVALID_ANNOTATION_TYPE
+          - REQUEST_TOO_LARGE
+          - INVALID_REQUEST_BODY
+          - UNAUTHORIZED
+          - NOT_ENTITLED_TO_CRIMEOMETER
+          - ANNOTATION_NOT_FOUND
+          - INTERNAL_SERVER_ERROR
+        message:
+          type: string
+          description: Human-readable description of the error
+          example: Invalid S2 cell tokens provided
+        details:
+          type: object
+          additionalProperties: true
+          description: Additional context-specific information
+          example:
+            invalidTokens:
+            - 89c259x
+            - invalid_token
+    ErrorResponse_1_error_errors:
+      required:
+      - reason
+      type: object
+      properties:
+        reason:
+          minLength: 1
+          type: string
+          description: One of additional error messages
+      description: Additional error message(s)
+    ErrorResponse_1_error:
+      required:
+      - code
+      - message
+      type: object
+      properties:
+        code:
+          type: string
+          description: "Error code, which uniquely designates an error in the scope of the operation"
+        message:
+          minLength: 1
+          type: string
+          description: Any additional information describing an error occurred
+        errors:
+          type: array
+          items:
+            $ref: "#/components/schemas/ErrorResponse_1_error_errors"
+  responses:
+    "401Unauthorized":
+      description: User is not authorized for this endpoint. The Authentication header is missing or invalid.
+    "429TooManyRequests":
+      description: "Something has gone wrong, we need to disable the service and tell the clients to not submit any more requests. This response is also returned when an API is hit too frequently."
+      headers:
+        Retry-After:
+          description: a number of seconds to wait until you retry the request.
+          schema:
+            type: number
+    "500ServerError":
+      description: Unrecoverable server error.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse_1"
+          examples:
+            UnknownServerError:
+              value:
+                error:
+                  code: "500"
+                  message: Internal Server Error
+                  errors:
+                  - reason: Unexpected server error servicing request.
+    "502DownstreamError":
+      description: There was an error with a downstream service or database.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse_1"
+          examples:
+            BadGatewayError:
+              value:
+                error:
+                  code: "502"
+                  message: Bad Gateway
+                  errors:
+                  - reason: Error occurred servicing request.
+    "503ServiceUnavailable":
+      description: The server is not ready to handle the request.
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse_1"
+          examples:
+            ServiceUnavailableError:
+              value:
+                error:
+                  code: "503"
+                  message: Service Unavailable
+                  errors:
+                  - reason: The service is down.
+    "400InvalidParam":
+      description: "ce-type header does not match expected value, missing/invalid CloudEvent header or request body"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse_1"
+          examples:
+            BadRequest:
+              value:
+                error:
+                  code: "400"
+                  message: Error parsing request
+                  errors:
+                  - reason: ce-id must not be blank
+  parameters:
+    latitudeQueryParam:
+      name: latitude
+      in: query
+      description: Latitude of the center point
+      required: true
+      schema:
+        $ref: "#/components/schemas/latitude"
+    longitudeQueryParam:
+      name: longitude
+      in: query
+      description: Longitude of the center point
+      required: true
+      schema:
+        $ref: "#/components/schemas/longitude"
+    radiusQueryParam:
+      name: radius
+      in: query
+      description: Radius around the center point in miles
+      required: true
+      schema:
+        $ref: "#/components/schemas/radius"
+    startDateTimeQueryParam:
+      name: startDateTime
+      in: query
+      description: Start datetime in ISO 8601 format
+      required: true
+      schema:
+        $ref: "#/components/schemas/dateTime"
+    endDateTimeQueryParam:
+      name: endDateTime
+      in: query
+      description: End datetime in ISO 8601 format
+      required: true
+      schema:
+        $ref: "#/components/schemas/dateTime"
+    pageQueryParam:
+      name: page
+      in: query
+      description: Page number for pagination (default is 1)
+      required: false
+      schema:
+        type: integer
+        default: 1
+    latitudeHeaderParam:
+      name: latitude
+      in: header
+      description: Latitude of the center point
+      required: true
+      schema:
+        $ref: "#/components/schemas/latitude"
+    longitudeHeaderParam:
+      name: longitude
+      in: header
+      description: Longitude of the center point
+      required: true
+      schema:
+        $ref: "#/components/schemas/longitude"
+    radiusHeaderParam:
+      name: radius
+      in: header
+      description: Radius in miles
+      required: true
+      schema:
+        $ref: "#/components/schemas/radius"
+    startDateTimeHeaderParam:
+      name: startDateTime
+      in: header
+      description: Start datetime in ISO 8601 format
+      required: true
+      schema:
+        $ref: "#/components/schemas/dateTime"
+    endDateTimeHeaderParam:
+      name: endDateTime
+      in: header
+      description: End datetime in ISO 8601 format
+      required: true
+      schema:
+        $ref: "#/components/schemas/dateTime"
+    pageHeaderParam:
+      name: page
+      in: header
+      description: Page number for pagination (default is 1)
+      required: false
+      schema:
+        type: integer
+        default: 1
+    CircleIdHeader:
+      name: circleid
+      in: header
+      description: The circleid of the circle being queried. The user defined by the Authorization header must be a member of this circle. Portcullis requests use this header to authorize the request.
+      required: true
+      schema:
+        maxLength: 36
+        minLength: 36
+        type: string
+        format: uuid
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    cespecversionParam:
+      name: ce-specversion
+      in: header
+      description: CloudEvent specversion header. The literal value 1.0
+      required: true
+      schema:
+        type: string
+        enum:
+        - "1.0"
+    ceidParam:
+      name: ce-id
+      in: header
+      description: CloudEvent id header. A random UUID. A request is unique by ce-id and ce-source.
+      required: true
+      schema:
+        type: string
+      example: 198ef0d9-744b-447b-b90f-c6a760032911
+    cetimeParam:
+      name: ce-time
+      in: header
+      description: CloudEvent time header. The time the request was executed. String of date/time in ISO-8601 UTC format.
+      required: true
+      schema:
+        type: string
+      example: 2022-03-01T04:00:01.000Z
+    cesourceDeviceParam:
+      name: ce-source
+      in: header
+      description: "CloudEvent source header. The source that generated the request. For mobile clients, the format is /os/version/model/device-id. For TestEng, the format is /cloud-api-test/jenkins-build-number. A request is unique by ce-id and ce-source."
+      required: true
+      schema:
+        type: string
+      example: /os/version/model/device-id
+    appenvHeader:
+      name: X-App-Environment
+      in: header
+      description: The device's environment. This header is never set for production.
+      required: false
+      schema:
+        type: string
+        enum:
+        - qa
+        - alpha
+        - beta
+    deviceIdHeader:
+      name: X-Device-Id
+      in: header
+      description: The device's Life360 deviceID. The deviceID is generated on the mobile device and uploaded to cloud.
+      required: true
+      schema:
+        maxLength: 128
+        minLength: 3
+        type: string
+        example: uuid-string
+    userAgentHeader:
+      name: User-Agent
+      in: header
+      description: "The agent making the request. From a mobile device, the user-agent includes the app version."
+      required: false
+      schema:
+        maxLength: 256
+        minLength: 3
+        type: string
+        example: SafetyMapKoko/22.9.0/DAD0E322-5808-403E-AE54-9B2D4478CFF7
+    life360AuthorizationHeader:
+      name: Authorization
+      in: header
+      description: The Life360 Bearer token. The userid associated with the token must be a valid Life360 user in cloud.
+      required: true
+      schema:
+        type: string
+      example: Bearer <token-value>
