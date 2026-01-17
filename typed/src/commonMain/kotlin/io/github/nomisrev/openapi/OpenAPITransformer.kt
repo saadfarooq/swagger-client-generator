@@ -370,74 +370,118 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
    * allOf defines an object that is a combination of all the defined allOf schemas. For example: an
    * object with age, and name + an object with id == an object with age, name and id.
    *
-   * This is still a WIP. We need to implement a more fine-grained approach to combining schemas,
-   * such that we can generate the most idiomatic Kotlin code in all cases. Different results are
-   * likely desired, depending on what kind of schemas need to be combined. Simple products, or more
-   * complex combinations including oneOf, anyOf, etc.
+   * This merges properties from all sub-schemas when they are all object-like.
    */
   private fun allOf(schema: Schema, context: NamingContext): Model {
-//    println("     -----> allOf: $schema, context: $context") // debug
-    val allOf = schema.allOf!!.map { it.resolve() }
+    val resolved = schema.allOf!!.map { it.resolve().value }
 
-    val refs = allOf.filterIsInstance<Resolved.Ref<Schema>>()
-    val values = allOf.filterIsInstance<Resolved.Value<Schema>>().map { it.value }
+    // A schema is "metadata-only" if it only contains description, example, etc. (no structural definition)
+    // These are used in allOf to add documentation to referenced types
+    fun Schema.isMetadataOnly(): Boolean =
+      type == null && properties == null && additionalProperties == null && allOf == null &&
+        oneOf == null && anyOf == null && items == null && enum == null &&
+        (description != null || example != null || default != null)
 
-    if (refs.size != 1) {
-      TODO("Combining multiple object types in allOf is not yet supported")
-    }
+    // A schema is "structural" if it defines an actual type (not just metadata)
+    fun Schema.isStructural(): Boolean = !isMetadataOnly()
 
-    val ref = refs.first().value
+    // Pattern: one structural schema + metadata-only schemas → use structural with merged metadata
+    val structural = resolved.filter { it.isStructural() }
+    val metadataOnly = resolved.filter { it.isMetadataOnly() }
 
-    val responseSchema = Schema(
-      type = ref.type ?: Type.Basic.Object,
-      properties = ref.properties.orEmpty(),
-      additionalProperties = ref.additionalProperties
-    )
+    if (structural.size == 1 && metadataOnly.isNotEmpty()) {
+      // Merge metadata into the structural schema
+      val base = structural.first()
+      val mergedDescription = schema.description ?: metadataOnly.firstNotNullOfOrNull { it.description } ?: base.description
+      val mergedExample = schema.example ?: metadataOnly.firstNotNullOfOrNull { it.example } ?: base.example
+      val mergedDefault = schema.default ?: metadataOnly.firstNotNullOfOrNull { it.default } ?: base.default
 
-    val schema =  values.fold(responseSchema) { schema, value ->
-      schema.copy(
-        description = schema.description ?: value.description,
-        required = schema.required ?: value.required,
-        nullable = schema.nullable ?: value.nullable,
-        example = schema.example ?: value.example,
+      val mergedSchema = base.copy(
+        description = mergedDescription,
+        example = mergedExample,
+        default = mergedDefault
       )
+      return Resolved.Value(mergedSchema).toModel(context).value
     }
 
-    return Resolved.Value(schema).toModel(context).value
-//    val ref = allOf.singleOrNull { it is Resolved.Ref && it.value.type == Type.Basic.Object }
-//    val obj = allOf.singleOrNull { it is Resolved.Value && it.value.type == Type.Basic.Object }
-//    println("     -----> allOf resolved: ${allOf.size}, \n$ref, \n$obj") // debug
-//    return when {
-//      ref != null && obj != null -> {
-//        val properties = ref.value.properties.orEmpty() + obj.value.properties.orEmpty()
-//        Schema(
-//            type = Type.Basic.Object,
-//            properties = properties,
-//            additionalProperties = ref.value.additionalProperties ?: obj.value.additionalProperties,
-//            description = ref.value.description,
-//            required = ref.value.required.orEmpty() + obj.value.required.orEmpty(),
-//            nullable = ref.value.nullable ?: obj.value.nullable,
-//            discriminator = ref.value.discriminator ?: obj.value.discriminator,
-//            minProperties = ref.value.minProperties ?: obj.value.minProperties,
-//            maxProperties = ref.value.maxProperties ?: obj.value.maxProperties,
-//            readOnly = ref.value.readOnly ?: obj.value.readOnly,
-//            writeOnly = ref.value.writeOnly ?: obj.value.writeOnly,
-//            externalDocs = ref.value.externalDocs,
-//            example = ref.value.example,
-//            default = ref.value.default,
-//            id = ref.value.id,
-//            anchor = ref.value.anchor,
-//            deprecated = ref.value.deprecated,
-//          )
-//          .toObject(context, properties)
-//          .also {
-//            println("     -----> allOf resolved to Object: $it") // debug
-//          }
-//      }
-//      (schema.additionalProperties as? Allowed)?.value == true ->
-//        Model.FreeFormJson(schema.description.get(), Constraints.Object(schema))
-//      else -> schema.toUnion(context, schema.allOf!!)
-//    }
+    // Check if all structural schemas are object-like (can be merged as an object)
+    val allObjectLike = structural.all { sub ->
+      sub.type == Type.Basic.Object || sub.properties != null || sub.additionalProperties != null
+    }
+
+    if (allObjectLike && structural.isNotEmpty()) {
+      // Merge properties in order; later subschemas override earlier ones on key conflicts
+      val mergedProps = linkedMapOf<String, ReferenceOr<Schema>>()
+      val mergedRequired = linkedSetOf<String>()
+
+      // Prefer top-level description; if absent, take first non-null encountered below
+      var description: ReferenceOr<String>? = schema.description
+      var additionalProperties: AdditionalProperties? = null
+      var nullable: Boolean? = schema.nullable
+      var discriminator: Schema.Discriminator? = null
+      var example: ExampleValue? = null
+      var default: ExampleValue? = null
+
+      resolved.forEach { sub ->
+        sub.properties?.let { mergedProps.putAll(it) }
+        sub.required?.forEach { mergedRequired.add(it) }
+        if (description == null) description = sub.description
+        if (additionalProperties == null) additionalProperties = sub.additionalProperties
+        if (nullable == null) nullable = sub.nullable
+        if (discriminator == null) discriminator = sub.discriminator
+        if (example == null) example = sub.example
+        if (default == null) default = sub.default
+      }
+
+      // Handle case where no properties resulted but additionalProperties is defined
+      if (mergedProps.isEmpty()) {
+        val apSchema = resolved.firstNotNullOfOrNull { it.additionalProperties as? AdditionalProperties.PSchema }
+        if (apSchema != null) {
+          val innerResolved = apSchema.value.resolve()
+          val isEmpty = (innerResolved as? Resolved.Value)?.value == Schema()
+          if (isEmpty) {
+            return Model.FreeFormJson(schema.description.get(), Constraints.Object(schema))
+          } else {
+            val innerCtx = innerResolved.namedOr { context }
+            val innerModel = innerResolved.toModel(innerCtx).value
+            return Model.Collection.Map(innerModel, schema.description.get(), null)
+          }
+        }
+        // If no properties and any subschema allows free-form additionalProperties
+        val anyAllowsAdditional = resolved.any { (it.additionalProperties as? Allowed)?.value == true }
+        if (anyAllowsAdditional) {
+          return Model.FreeFormJson(schema.description.get(), Constraints.Object(schema))
+        }
+      }
+
+      // Check if any subschema allows additional properties
+      val allowAnyAp = resolved.any { (it.additionalProperties as? Allowed)?.value == true } ||
+        resolved.any {
+          val ap = it.additionalProperties as? AdditionalProperties.PSchema
+          if (ap != null) {
+            val inner = ap.value.resolve()
+            (inner as? Resolved.Value)?.value == Schema()
+          } else false
+        }
+
+      val mergedSchema = Schema(
+        type = Type.Basic.Object,
+        properties = mergedProps,
+        additionalProperties = if (allowAnyAp) Allowed(true) else null,
+        description = description,
+        required = mergedRequired.toList().ifEmpty { null },
+        nullable = nullable,
+        discriminator = discriminator,
+        example = example,
+        default = default,
+      )
+      return mergedSchema.toObject(context, mergedProps)
+    }
+
+    // Fallback: if not all object-like, treat as union or free-form
+    return if ((schema.additionalProperties as? Allowed)?.value == true)
+      Model.FreeFormJson(schema.description.get(), Constraints.Object(schema))
+    else schema.toUnion(context, schema.allOf!!)
   }
 
   fun Schema.toObject(context: NamingContext, properties: Map<String, ReferenceOr<Schema>>): Model {
