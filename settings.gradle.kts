@@ -7,6 +7,7 @@ dependencyResolutionManagement {
     }
 }
 
+include("api-client")
 include("generator")
 include("parser")
 include("typed")
