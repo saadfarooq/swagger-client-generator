@@ -77,7 +77,7 @@ class RetrofitGenerator {
         kdocBuilder.append("@${operation.httpMethod} ${operation.path}")
         
         if (kdocBuilder.isNotEmpty()) {
-            builder.addKdoc(kdocBuilder.toString())
+            builder.addKdoc(kdocBuilder.toString().replace("%", "%%"))
         }
         
         when (operation.httpMethod.uppercase()) {
@@ -157,7 +157,7 @@ class RetrofitGenerator {
                 
                 // Add class-level KDoc if description is available
                 if (!model.description.isNullOrEmpty()) {
-                    enumBuilder.addKdoc(model.description)
+                    enumBuilder.addKdoc(model.description.replace("%", "%%"))
                 }
                 
                 // Add enum constants
@@ -208,7 +208,7 @@ class RetrofitGenerator {
                 
                 // Add class-level KDoc if description is available
                 if (!model.description.isNullOrEmpty()) {
-                    classBuilder.addKdoc(model.description)
+                    classBuilder.addKdoc(model.description.replace("%", "%%"))
                 }
                 
                 val constructorBuilder = FunSpec.constructorBuilder()
@@ -237,7 +237,7 @@ class RetrofitGenerator {
                     
                     // Add property KDoc if description is available
                     if (!property.description.isNullOrEmpty()) {
-                        propertyBuilder.addKdoc(property.description)
+                        propertyBuilder.addKdoc(property.description.replace("%", "%%"))
                     }
                     
                     classBuilder.addProperty(propertyBuilder.build())
