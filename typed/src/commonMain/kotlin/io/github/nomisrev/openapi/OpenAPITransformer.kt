@@ -64,7 +64,7 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
               is ReferenceOr.Value -> {
                 val resolved =
                   refOrResponse.value.content
-                    .getOrElse("application/json") { null }
+                    .let { it["application/json"] ?: it["*/*"] }
                     ?.schema
                     ?.resolve() ?: return@mapNotNull null
                 val context =
@@ -788,8 +788,8 @@ private class OpenAPITransformer(private val openAPI: OpenAPI) {
               statusCode,
               Route.ReturnType(Model.OctetStream(response.description), response.extensions),
             )
-          response.content.contains("application/json") -> {
-            val mediaType = response.content.getValue("application/json")
+          response.content.contains("application/json") || response.content.contains("*/*") -> {
+            val mediaType = response.content.getOrElse("application/json") { response.content.getValue("*/*") }
             val route =
               when (val resolved = mediaType.schema?.resolve()) {
                 is Resolved -> {
